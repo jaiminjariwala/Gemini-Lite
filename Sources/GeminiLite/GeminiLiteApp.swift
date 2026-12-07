@@ -162,7 +162,7 @@ struct WorkspaceView: View {
     private var chat: some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
-                ScrollView {
+                ScrollView(showsIndicators: false) {
                     LazyVStack(alignment: .leading, spacing: 24) {
                         ForEach(store.turns) { turn in
                             VStack(alignment: .leading, spacing: 14) {
@@ -177,7 +177,7 @@ struct WorkspaceView: View {
                                     if let weather = turn.weather, !weather.days.isEmpty { WeatherCard(snapshot: weather) }
                                     Text(.init(turn.text)).font(.ui(size: 13)).lineSpacing(5).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                                     if let diagram = turn.diagram {
-                                        DiagramProposal(diagram: diagram, useCachedPreview: turn.previewStyleVersion == 7 || (store.activeProposalID == turn.id && store.canvasScene?.previewStyleVersion == 7), png: store.activeProposalID == turn.id && store.canvasScene?.previewStyleVersion == 7 ? (store.canvasScene?.previewPNG ?? turn.previewPNG) : turn.previewPNG, onThumbnail: { store.cacheThumbnail($0, turnID: turn.id) }) {
+                                        DiagramProposal(diagram: diagram, useCachedPreview: turn.previewStyleVersion == 8 || (store.activeProposalID == turn.id && store.canvasScene?.previewStyleVersion == 8), png: store.activeProposalID == turn.id && store.canvasScene?.previewStyleVersion == 8 ? (store.canvasScene?.previewPNG ?? turn.previewPNG) : turn.previewPNG, onThumbnail: { store.cacheThumbnail($0, turnID: turn.id) }) {
                                             store.openDiagram(diagram, proposalID: turn.id)
                                             store.workspaceVisible = true
                                         }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { skeletonForGraph, safeAppState, layoutGraph, filesForGraph, serviceFor } from './scene.mjs';
+import { skeletonForGraph, safeAppState, layoutGraph, filesForGraph, serviceFor, roundedWaypoints } from './scene.mjs';
 const graph = {
  title:'Video streaming MVP',
  nodes:[['client','Viewer','Web app'],['api','Application API','AWS Lambda'],['catalog','Catalog','PostgreSQL'],['cdn','Video delivery','CloudFront'],['storage','Video files','Amazon S3'],['queue','Encoding jobs','Amazon SQS'],['worker','Video encoder','Amazon EC2']].map(([id,title,service])=>({id,title,service,detail:`Why ${title} is needed`,x:0,y:0})),
@@ -99,4 +99,20 @@ test('long service chains use both dimensions even when the model suggests down'
    const a=layout.nodes[i],b=layout.nodes[j];assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y);
   }
  }
+});
+
+test('curve smoothing retains a full-size arrowhead approach without backtracking',()=>{
+ const points=roundedWaypoints([{x:0,y:0},{x:140,y:0},{x:140,y:100},{x:220,y:100}]);
+ const last=points.at(-1),before=points.at(-2);
+ assert.ok(Math.hypot(last.x-before.x,last.y-before.y)>=50);
+ for(let i=1;i<points.length;i++){
+  assert.ok(points[i].x>=points[i-1].x&&points[i].y>=points[i-1].y,'curve controls must not double back');
+ }
+});
+test('converging arrows have separated tips and a readable final approach',async()=>{
+ const g={title:'Converging requests',nodes:[['app','Mobile app','Client'],['api','API Gateway','AWS API Gateway'],['redis','Spatial index','Redis'],['match','Matching engine','Node.js'],['db','Trip database','PostgreSQL']].map(([id,title,service])=>({id,title,service})),edges:[['app','api'],['api','redis'],['redis','match'],['api','match'],['match','db']].map(([source,target],i)=>({id:'edge'+i,source,target,label:'Request'}))};
+ const elements=await skeletonForGraph(g),incoming=elements.filter(e=>e.type==='arrow'&&e.end.id==='match');
+ const tips=incoming.map(e=>({x:e.x+e.points.at(-1)[0],y:e.y+e.points.at(-1)[1]}));
+ assert.ok(Math.hypot(tips[0].x-tips[1].x,tips[0].y-tips[1].y)>=24);
+ for(const e of incoming){const a=e.points.at(-2),b=e.points.at(-1);assert.ok(Math.hypot(b[0]-a[0],b[1]-a[1])>=50);}
 });

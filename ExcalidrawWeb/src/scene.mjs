@@ -72,14 +72,19 @@ function headerHeight(graph) {
  return titleLines*28+(constraints?wrap(constraints,55,5).split('\n').length*21+26:12);
 }
 export async function layoutGraph(graph) { return compoundLayout(graph,nodeSize,captionFor,headerHeight(graph)); }
-function roundedWaypoints(points){
+export function roundedWaypoints(points){
  if(points.length<3)return points;
  const out=[points[0]];
  for(let i=1;i<points.length-1;i++){
-  const a=points[i-1],p=points[i],b=points[i+1],before=Math.hypot(p.x-a.x,p.y-a.y),after=Math.hypot(b.x-p.x,b.y-p.y),r=Math.min(12,before/3,after/3);
+  const a=points[i-1],p=points[i],b=points[i+1],before=Math.hypot(p.x-a.x,p.y-a.y),after=Math.hypot(b.x-p.x,b.y-p.y),r=Math.min(12,before/5,after/5);
   for(const distance of [r*2,r])out.push({x:p.x+(a.x-p.x)*distance/before,y:p.y+(a.y-p.y)*distance/before});
   out.push(p);
-  for(const distance of [r,r*2])out.push({x:p.x+(b.x-p.x)*distance/after,y:p.y+(b.y-p.y)*distance/after});
+  for(const distance of [r,r*2]){
+   // Excalidraw sizes an arrowhead from the final segment. Keep a long,
+   // clean approach instead of shrinking the tip to a tiny smoothing step.
+   if(i===points.length-2&&after-distance<50)continue;
+   out.push({x:p.x+(b.x-p.x)*distance/after,y:p.y+(b.y-p.y)*distance/after});
+  }
  }
  out.push(points.at(-1));return out;
 }

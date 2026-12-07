@@ -58,7 +58,7 @@ export async function compoundLayout(graph,sizeFor,captionFor,headerHeight){
    'elk.layered.cycleBreaking.strategy':'GREEDY_MODEL_ORDER',
    'elk.layered.nodePlacement.favorStraightEdges':'true','elk.layered.unnecessaryBendpoints':'false',
    'elk.spacing.nodeNode':'46','elk.layered.spacing.nodeNodeBetweenLayers':'68','elk.spacing.edgeNode':'28','elk.spacing.edgeEdge':'22',
-   'elk.spacing.labelNode':'18','elk.spacing.labelLabel':'20','elk.edgeLabels.inline':'false','elk.edgeLabels.placement':'CENTER',
+   'elk.spacing.portPort':'28','elk.spacing.labelNode':'18','elk.spacing.labelLabel':'20','elk.edgeLabels.inline':'false','elk.edgeLabels.placement':'CENTER',
    'elk.padding':'[top=42,left=24,bottom=28,right=24]',
    ...(wrapped?{'elk.layered.wrapping.strategy':'MULTI_EDGE','elk.aspectRatio':'1.35'}:{})
   };
