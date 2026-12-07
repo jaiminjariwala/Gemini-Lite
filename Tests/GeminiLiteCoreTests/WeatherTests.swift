@@ -48,6 +48,15 @@ final class WeatherTests: XCTestCase {
             XCTAssertEqual(WeatherPresentation.requested(for: question), .full)
         }
     }
+    func testOriginalIconMappingsPreserveDayNightAndSeverity() {
+        XCTAssertEqual(WeatherCondition(code: 0, isDay: true).iconName, "clear_day")
+        XCTAssertEqual(WeatherCondition(code: 0, isDay: false).iconName, "clear_night")
+        XCTAssertEqual(WeatherCondition(code: 2, isDay: false).iconName, "partly_cloudy_night")
+        XCTAssertEqual(WeatherCondition(code: 65, isDay: true).iconName, "heavy_rain")
+        XCTAssertEqual(WeatherCondition(code: 75, isDay: true).iconName, "heavy_snow")
+        XCTAssertEqual(WeatherCondition(code: 99, isDay: false).iconName, "strong_tstorms")
+        XCTAssertEqual(WeatherCondition(code: -1, isDay: true).iconName, "not_available")
+    }
     func testWeatherSummaryUsesGroundedSystemInstructions() throws {
         let request = try CloudClient.request(connection: .init(), token: "test", turns: [.init(role: "user", text: "VERIFIED SNAPSHOT")], context: "", diagram: .init(), weatherContext: true)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])

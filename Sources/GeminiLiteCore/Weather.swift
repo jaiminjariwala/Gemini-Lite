@@ -56,7 +56,25 @@ public struct WeatherSnapshot: Codable, Equatable, Sendable {
 }
 public struct WeatherCondition: Sendable {
     public let title: String; public let symbol: String; public let scene: String
+    public let iconName: String
     public init(code: Int, isDay: Bool) {
+        switch code {
+        case 0: iconName = isDay ? "clear_day" : "clear_night"
+        case 1: iconName = isDay ? "clear_day" : "mostly_clear_night"
+        case 2: iconName = isDay ? "partly_cloudy_day" : "partly_cloudy_night"
+        case 3: iconName = "cloudy"
+        case 45, 48: iconName = "haze_fog_dust_smoke"
+        case 51...57: iconName = "drizzle"
+        case 61, 63, 81: iconName = "showers_rain"
+        case 65, 66, 67, 82: iconName = "heavy_rain"
+        case 80: iconName = isDay ? "scattered_showers_day" : "scattered_showers_night"
+        case 71, 73, 85: iconName = "snow_showers_snow"
+        case 75, 86: iconName = "heavy_snow"
+        case 77: iconName = "flurries"
+        case 95: iconName = "isolated_tstorms"
+        case 96...99: iconName = "strong_tstorms"
+        default: iconName = "not_available"
+        }
         switch code {
         case 0, 1: title = code == 0 ? "Clear" : "Mostly clear"; symbol = isDay ? "sun.max.fill" : "moon.stars.fill"; scene = isDay ? "sunny" : "night"
         case 2: title = "Partly cloudy"; symbol = isDay ? "cloud.sun.fill" : "cloud.moon.fill"; scene = isDay ? "cloudy" : "night"

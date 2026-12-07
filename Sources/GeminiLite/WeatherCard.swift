@@ -17,9 +17,14 @@ struct WeatherCard: View {
     private var day: WeatherDay { snapshot.days[selected] }
     private var current: WeatherCurrent? { snapshot.isToday(day) ? snapshot.current : nil }
     private var condition: WeatherCondition { WeatherCondition(code: current?.code ?? day.code, isDay: current?.isDay ?? true) }
-    private var ink: Color { Color(red: 0.12, green: 0.14, blue: 0.16) }
-    private var muted: Color { Color(red: 0.22, green: 0.43, blue: 0.46) }
-    private var sky: Color { Color(red: 0.95, green: 0.98, blue: 0.99) }
+    private var darkScene: Bool { condition.scene == "rain" || condition.scene == "night" }
+    private var skyComponents: (Double, Double, Double) {
+        darkScene ? (0.137, 0.149, 0.165) : condition.scene == "snow" ? (0.960, 0.965, 0.970) : (0.965, 0.978, 0.992)
+    }
+    private var ink: Color { darkScene ? Color(red: 0.91, green: 0.93, blue: 0.97) : Color(red: 0.06, green: 0.15, blue: 0.20) }
+    private var muted: Color { darkScene ? Color(red: 0.72, green: 0.77, blue: 0.84) : Color(red: 0.34, green: 0.40, blue: 0.44) }
+    private var sky: Color { Color(.sRGB, red: skyComponents.0, green: skyComponents.1, blue: skyComponents.2, opacity: 1) }
+    private var nativeSky: NSColor { NSColor(srgbRed: skyComponents.0, green: skyComponents.1, blue: skyComponents.2, alpha: 1) }
     private func temperature(_ value: Double) -> String { snapshot.temperature(value, fahrenheit: fahrenheit) }
     private func date(_ value: Date, _ format: String) -> String {
         let f = DateFormatter(); f.timeZone = snapshot.calendar.timeZone; f.dateFormat = format; return f.string(from: value)
@@ -84,8 +89,8 @@ struct WeatherCard: View {
                                 weatherIcon(WeatherCondition(code: item.code, isDay: true), size: 25)
                                 Text("\(temperature(item.high))/\(temperature(item.low))").font(.ui(size: 13)).monospacedDigit()
                             }.frame(width: 72).padding(.vertical, 10)
-                                .background(selected == index ? Color.white.opacity(0.8) : .clear, in: RoundedRectangle(cornerRadius: 11))
-                                .overlay(RoundedRectangle(cornerRadius: 11).stroke(selected == index ? Color.black.opacity(0.28) : .clear, lineWidth: 0.75))
+                                .background(selected == index ? Color.white.opacity(darkScene ? 0.08 : 0.8) : .clear, in: RoundedRectangle(cornerRadius: 11))
+                                .overlay(RoundedRectangle(cornerRadius: 11).stroke(selected == index ? (darkScene ? Color.white.opacity(0.3) : Color.black.opacity(0.28)) : .clear, lineWidth: 0.75))
                         }.buttonStyle(.plain).accessibilityLabel("Forecast for \(date(item.date, "EEEE MMMM d"))").accessibilityAddTraits(selected == index ? .isSelected : [])
                     }
                 }.padding(.horizontal, 14).padding(.vertical, 10)
@@ -123,25 +128,12 @@ struct WeatherCard: View {
     private var illustration: some View {
         Group {
             if let url = Bundle.module.url(forResource: condition.scene + "-motion", withExtension: "mp4", subdirectory: "Weather") {
-                GeometryReader { geometry in
-                    let poster = Bundle.module.url(forResource: condition.scene + "-poster", withExtension: "jpg", subdirectory: "Weather")
-                    ZStack(alignment: .bottom) {
-                        if let poster, let image = NSImage(contentsOf: poster) {
-                            Image(nsImage: image).resizable().scaledToFit()
-                                .frame(width: geometry.size.width, height: min(geometry.size.height, geometry.size.width * image.size.height / image.size.width))
-                                .mask(sceneFeather)
-                                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .bottom)
-                        }
-                        WeatherMotion(url: url, poster: poster, playing: !reduceMotion && scenePhase == .active, staticFrame: reduceMotion)
-                    }
-                }
-            } else if let url = Bundle.module.url(forResource: condition.scene == "cloudy" ? "sunny" : condition.scene, withExtension: "jpg", subdirectory: "Weather"), let image = NSImage(contentsOf: url) {
-                Image(nsImage: image).resizable().scaledToFit().mask(sceneFeather)
+                WeatherMotion(url: url,
+                              poster: Bundle.module.url(forResource: condition.scene + "-poster", withExtension: "jpg", subdirectory: "Weather"),
+                              playing: !reduceMotion && scenePhase == .active,
+                              staticFrame: reduceMotion, sky: nativeSky)
             }
         }
-    }
-    private var sceneFeather: LinearGradient {
-        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.22), .init(color: .white, location: 0.78), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
     }
     private func unitButton(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title).font(.ui(size: 13, weight: active ? .semibold : .regular)).foregroundStyle(active ? ink : muted).padding(5) }.buttonStyle(.plain).accessibilityLabel("Use \(title == "°C" ? "Celsius" : "Fahrenheit")")
