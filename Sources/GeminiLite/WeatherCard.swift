@@ -3,6 +3,8 @@ import GeminiLiteCore
 
 struct WeatherCard: View {
     let snapshot: WeatherSnapshot
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selected: Int
     @State private var expanded: Bool
     @State private var fahrenheit: Bool
@@ -67,10 +69,10 @@ struct WeatherCard: View {
                         if hours.isEmpty { Text("Hourly forecast unavailable").font(.ui(size: 13)).foregroundStyle(.secondary) }
                     }
                 }
-            }.padding(18).padding(.bottom, 190)
+            }.padding(18).padding(.bottom, 170)
                 .background(alignment: .bottom) {
-                    illustration.frame(height: 230)
-                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.42), .init(color: .white, location: 0.84), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    illustration.frame(height: 190)
+                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.12), .init(color: .white, location: 0.92), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                         .accessibilityHidden(true)
                 }
             if expanded {
@@ -120,18 +122,20 @@ struct WeatherCard: View {
         .help("Forecast: Open-Meteo. Illustration: Oddfellows × Google. Fetched \(date(snapshot.fetchedAt, "MMM d, h:mm a")).")
     }
     private var illustration: some View {
-        GeometryReader { geometry in
-            if let url = Bundle.module.url(forResource: condition.scene == "cloudy" ? "sunny" : condition.scene, withExtension: "jpg", subdirectory: "Weather"), let image = NSImage(contentsOf: url) {
-                let scale = max(geometry.size.width / image.size.width, geometry.size.height / image.size.height)
-                let width = image.size.width * scale, height = image.size.height * scale
-                let focal: CGFloat = condition.scene == "rain" ? 0.34 : condition.scene == "night" ? 0.52 : condition.scene == "snow" ? 0.58 : 0.28
-                let crop = max(0, min(width - geometry.size.width, width * focal - geometry.size.width / 2))
-                Image(nsImage: image).resizable().frame(width: width, height: height)
-                    .offset(x: -crop, y: geometry.size.height - height)
-                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading).clipped()
-                WeatherAtmosphere(scene: condition.scene).allowsHitTesting(false)
-            } else {
-                LinearGradient(colors: [.blue.opacity(0.15), .green.opacity(0.18)], startPoint: .top, endPoint: .bottom)
+        Group {
+            if let url = Bundle.module.url(forResource: condition.scene + "-motion", withExtension: "mp4", subdirectory: "Weather") {
+                GeometryReader { geometry in
+                    let poster = Bundle.module.url(forResource: condition.scene + "-poster", withExtension: "jpg", subdirectory: "Weather")
+                    ZStack(alignment: .bottom) {
+                        if let poster, let image = NSImage(contentsOf: poster) {
+                            Image(nsImage: image).resizable().scaledToFit()
+                                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .bottom)
+                        }
+                        WeatherMotion(url: url, poster: poster, playing: !reduceMotion && scenePhase == .active)
+                    }
+                }
+            } else if let url = Bundle.module.url(forResource: condition.scene == "cloudy" ? "sunny" : condition.scene, withExtension: "jpg", subdirectory: "Weather"), let image = NSImage(contentsOf: url) {
+                Image(nsImage: image).resizable().scaledToFit()
             }
         }
     }

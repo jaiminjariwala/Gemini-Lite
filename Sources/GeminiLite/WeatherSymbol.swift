@@ -58,32 +58,3 @@ struct WeatherSymbol: View {
         }
     }
 }
-
-struct WeatherAtmosphere: View {
-    let scene: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var phase
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion || phase != .active)) { timeline in
-            Canvas { context, size in
-                let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
-                if scene == "rain" || scene == "snow" {
-                    for i in 0..<32 {
-                        let x = (Double(i * 47) + time * (scene == "snow" ? 5 : -12)).truncatingRemainder(dividingBy: size.width + 20)
-                        let y = (Double(i * 31) + time * (scene == "snow" ? 18 : 110)).truncatingRemainder(dividingBy: size.height + 20)
-                        let point = CGPoint(x: x < 0 ? x + size.width + 20 : x, y: y)
-                        if scene == "snow" { context.fill(Path(ellipseIn: CGRect(x: point.x, y: point.y, width: 3, height: 3)), with: .color(.white.opacity(0.65))) }
-                        else { var rain = Path(); rain.move(to: point); rain.addLine(to: CGPoint(x: point.x - 3, y: point.y + 10)); context.stroke(rain, with: .color(.white.opacity(0.22)), lineWidth: 1) }
-                    }
-                } else {
-                    for i in 0..<7 {
-                        let x = Double(i) * size.width / 7 + sin(time * 0.24 + Double(i)) * 12
-                        let y = size.height * (0.35 + Double(i % 3) * 0.16) + cos(time * 0.3 + Double(i)) * 5
-                        let opacity = 0.12 + (sin(time * 0.7 + Double(i * 2)) + 1) * 0.10
-                        context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 3, height: 3)), with: .color((scene == "night" ? Color.yellow : .white).opacity(opacity)))
-                    }
-                }
-            }
-        }.accessibilityHidden(true)
-    }
-}
