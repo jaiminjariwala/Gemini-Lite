@@ -1,9 +1,9 @@
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {sceneCoordsToViewportCoords} from '@excalidraw/excalidraw';
-import {availableFlows,liveConnections,edgePath,pointAlong,nodeTitle} from './flows.mjs';
+import {availableFlows,liveConnections,edgePath,pointAlong,nodeTitle,smoothPath} from './flows.mjs';
 export function FlowPlayer({editor,epoch}) {
   const [open,setOpen]=useState(false),[flowID,setFlowID]=useState(null),[step,setStep]=useState(0),[playing,setPlaying]=useState(false),[progress,setProgress]=useState(0),[sceneVersion,redraw]=useState(0);
-  const progressRef=useRef(0);
+  const progressRef=useRef(0),pathRef=useRef(null);
   useEffect(()=>{setOpen(false);setPlaying(false);setStep(0);setProgress(0);progressRef.current=0;},[epoch]);
   useEffect(()=>{const refresh=()=>redraw(n=>n+1);window.addEventListener('diagram-scene-changed',refresh);return()=>window.removeEventListener('diagram-scene-changed',refresh);},[]);
   const {elements,flows}=useMemo(()=>{
@@ -35,9 +35,11 @@ export function FlowPlayer({editor,epoch}) {
   function go(index){setPlaying(false);progressRef.current=0;setProgress(0);setStep(index);}
   function play(){if(!valid)return;if(!playing&&step===flow.steps.length-1&&progress>=1)go(0);setPlaying(p=>!p);}
   const state=editor?.getAppState(),points=connection&&state?edgePath(connection.element,p=>sceneCoordsToViewportCoords(p,state)):[];
-  const marker=pointAlong(points,progress);
+  const pathData=smoothPath(points,!!connection?.element.roundness);
+  let marker=pointAlong(points,progress);
+  if(pathRef.current&&pathRef.current.getAttribute('d')===pathData){const p=pathRef.current.getPointAtLength(pathRef.current.getTotalLength()*progress);marker={x:p.x,y:p.y};}
   return <>
-    {open&&valid&&<svg className="flow-overlay" aria-hidden="true"><polyline points={points.map(p=>`${p.x},${p.y}`).join(' ')} fill="none" stroke="#315bc9" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><circle cx={marker.x} cy={marker.y} r="7" fill="#315bc9" stroke="white" strokeWidth="2"/></svg>}
+    {open&&valid&&<svg className="flow-overlay" aria-hidden="true"><path ref={pathRef} d={pathData} fill="none" stroke="#315bc9" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><circle cx={marker.x} cy={marker.y} r="7" fill="#315bc9" stroke="white" strokeWidth="2"/></svg>}
     {!open&&flows.length>0&&<button className="flow-launch flow-controls" onClick={()=>{setOpen(true);setFlowID(flow?.id);go(0);}}>▷ Flows <span>{flows.length}</span></button>}
     {open&&<section className="flow-player flow-controls" aria-label="Flow walkthrough" onPointerDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}>
       <header><select aria-label="Choose flow" value={flow?.id||''} onChange={e=>{setFlowID(e.target.value);go(0);}}>{flows.map(f=><option key={f.id} value={f.id}>{f.title}</option>)}</select><button aria-label="Close flow" onClick={()=>{setOpen(false);setPlaying(false);}}>×</button></header>

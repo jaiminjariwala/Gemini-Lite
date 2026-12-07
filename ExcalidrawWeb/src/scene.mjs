@@ -1,8 +1,21 @@
-import dagre from '@dagrejs/dagre';
+import {compoundLayout} from './layout.mjs';
 import { serviceFiles } from './service-icons.mjs';
 
 const W = 240, H = 144;
-export function nodeSize(node) { return serviceFor(node).cloud ? {width:112,height:112} : {width:W,height:H}; }
+export function nodeSize(node) {
+ if(serviceFor(node).cloud)return {width:112,height:112};
+ if(node.shape==='circle')return {width:130,height:130};
+ if(node.shape==='ellipse')return {width:190,height:80};
+ if(node.shape==='diamond')return {width:210,height:145};
+ return {width:W,height:H};
+}
+const colors={blue:'#a5d8ff',green:'#b2f2bb',yellow:'#ffec99',pink:'#ffc9c9',purple:'#d0bfff',orange:'#ffd8a8',neutral:'#f1f3f5'};
+function captionFor(node){
+ const service=serviceFor(node);
+ if(service.cloud)return {text:node.title+' '+service.name,width:Math.max(220,node.title.length*13),height:90};
+ if(service.key!=='client'&&node.title.toLowerCase()!==service.name.toLowerCase())return {text:service.name,width:Math.max(160,service.name.length*10),height:55};
+ return null;
+}
 const definitions = [
   [/\bgcs\b|google cloud storage|gcp.*storage|^cloud storage$/i,'gcp-storage','Cloud Storage'],
   [/cloud run/i,'gcp-run','Cloud Run'],
@@ -54,108 +67,65 @@ function wrap(text, width, maxLines = 3) {
   return lines.join('\n');
 }
 function headerHeight(graph) {
+  if(graph.groups?.length && !(graph.constraints||[]).length)return 45;
   const lines = (graph.constraints || []).slice(0,4).reduce((n,t)=>n+wrap(t,37,2).split('\n').length,1);
   return Math.max(180, lines * 29 + 45);
 }
-function directionalLayout(graph, direction) {
-  const g = new dagre.graphlib.Graph({ multigraph: true });
-  g.setGraph({ rankdir: direction, ranksep: 125, nodesep: 120, edgesep: 40, marginx: 55, marginy: headerHeight(graph)+115 });
-  g.setDefaultEdgeLabel(() => ({}));
-  for (const node of graph.nodes || []) g.setNode(node.id, {...nodeSize(node),height:nodeSize(node).height+90});
-  for (const edge of graph.edges || []) {
-    if (!g.hasNode(edge.source) || !g.hasNode(edge.target)) continue;
-    g.setEdge(edge.source, edge.target, { width: Math.min(260, Math.max(110, edge.label.length * 13)), height: 65, labelpos: 'c' }, edge.id);
-  }
-  dagre.layout(g);
-  return { nodes: (graph.nodes || []).map(node => ({ ...node, ...nodeSize(node), x: g.node(node.id).x - g.node(node.id).width / 2, y: g.node(node.id).y - g.node(node.id).height / 2 })), edges: (graph.edges || []).map(edge => ({ ...edge, route: g.edge({v:edge.source,w:edge.target,name:edge.id}) })) };
-}
-export function layoutGraph(graph) {
-  const candidates=['TB','LR'].map(direction=>directionalLayout(graph,direction));
-  const score=layout=>{
-    if(!layout.nodes.length)return 0;
-    const width=Math.max(...layout.nodes.map(n=>n.x+n.width))-Math.min(...layout.nodes.map(n=>n.x));
-    const height=Math.max(...layout.nodes.map(n=>n.y+n.height+90))-Math.min(...layout.nodes.map(n=>n.y));
-    return Math.max(width/1.15,height);
-  };
-  return candidates.reduce((best,next)=>score(next)<score(best)*0.9?next:best);
-}
-function orthogonal(points) {
-  const routed = [points[0]];
-  for (const next of points.slice(1)) {
-    const previous = routed.at(-1);
-    if (Math.abs(previous.x - next.x) > 1 && Math.abs(previous.y - next.y) > 1) routed.push({x: next.x, y: previous.y});
-    routed.push(next);
-  }
-  return routed.filter((p,i,a) => i === 0 || Math.abs(p.x-a[i-1].x) > 0.1 || Math.abs(p.y-a[i-1].y) > 0.1);
-}
-export function skeletonForGraph(graph) {
+export async function layoutGraph(graph) { return compoundLayout(graph,nodeSize,captionFor,headerHeight(graph)); }
+export async function skeletonForGraph(graph) {
   if (!graph?.nodes?.length) return [];
-  const laid = layoutGraph(graph), result = [];
-  const common = {strokeColor:'#252525',strokeWidth:2.2,roughness:0.65,fillStyle:'solid'};
-  const occupiedLabels = [];
-  function labelPosition(x,y,width,height) {
-    const obstacles = [...laid.nodes.map(n=>({x:n.x-(serviceFor(n).cloud?60:8),y:n.y-8,width:n.width+(serviceFor(n).cloud?120:24),height:n.height+100})),...occupiedLabels];
-    const intersects = a => obstacles.some(b=>a.x < b.x+b.width && a.x+a.width>b.x && a.y<b.y+b.height && a.y+a.height>b.y);
-    for (const [dx,dy] of [[0,0],[35,0],[-35,0],[70,0],[-70,0],[0,-40],[0,40],[35,-40],[35,40]]) {
-      const rect={x:x-width/2+dx,y:y-height/2+dy,width,height};
-      if (!intersects(rect)) { occupiedLabels.push(rect); return rect; }
-    }
-    const rect={x:x-width/2,y:y-height/2,width,height};occupiedLabels.push(rect);return rect;
+  const laid = await layoutGraph(graph), result = [];
+  const grouped=!!graph.groups?.length,fontFamily=grouped?2:1;
+  const common = {strokeColor:'#252525',strokeWidth:grouped?1.5:2.2,roughness:grouped?0:0.65,fillStyle:'solid'};
+  const groupDepth=group=>{let depth=0,parent=group.parentID;while(parent){depth++;parent=laid.groups.find(g=>g.id===parent)?.parentID;}return depth;};
+  for(const group of [...(laid.groups||[])].sort((a,b)=>groupDepth(a)-groupDepth(b))){
+    result.push({...common,id:group.id,type:'rectangle',x:group.x,y:group.y,width:group.width,height:group.height,roundness:{type:3},backgroundColor:colors[group.color]||'#f1f3f5',roughness:0,strokeWidth:1.5,customData:{codexGroupID:group.id,parentID:group.parentID}});
+    result.push({id:`${group.id}-heading`,type:'text',x:group.x+24,y:group.y+17,text:group.title,fontFamily,fontSize:25,strokeColor:'#252525',customData:{codexGroupID:group.id}});
   }
   for (const edge of laid.edges) {
     if (!edge.route) continue;
-    const route = edge.route;
-    const endpoint=(id,toward)=>{
-      const node=laid.nodes.find(n=>n.id===id),cx=node.x+node.width/2,cy=node.y+node.height/2;
-      const dx=toward.x-cx,dy=toward.y-cy;
-      const scale=Math.min(dx?node.width/2/Math.abs(dx):Infinity,dy?node.height/2/Math.abs(dy):Infinity);
-      return {x:cx+dx*scale,y:cy+dy*scale};
-    };
-    const routed=[...route.points];
-    routed[0]=endpoint(edge.source,routed[1]);
-    routed[routed.length-1]=endpoint(edge.target,routed.at(-2));
-    const points = orthogonal(routed), first = points[0], last = points.at(-1);
+    const route = edge.route,points=route.points,first=points[0],last=points.at(-1);
     result.push({...common,id:edge.id,type:'arrow',x:first.x,y:first.y,width:last.x-first.x,height:last.y-first.y,
-      points:points.map(p=>[p.x-first.x,p.y-first.y]),endArrowhead:'arrow',roundness:null,
+      points:points.map(p=>[p.x-first.x,p.y-first.y]),endArrowhead:'arrow',roundness:points.length>2?{type:2}:null,
       start:{id:edge.source},end:{id:edge.target},customData:{codexEdgeID:edge.id}});
     if (edge.label) {
-      const label = wrap(edge.label,18,3), width = Math.min(230,Math.max(100,...label.split('\n').map(l=>l.length*13))), height = label.split('\n').length*27+8;
-      const position = labelPosition(route.x,route.y,width,height);
-      result.push({id:`${edge.id}-label`,type:'text',x:position.x+width/2,y:position.y-height/2-18,text:label,fontFamily:1,fontSize:20,textAlign:'center',strokeColor:'#252525'});
+      const label=wrap(edge.label,22,2),box=route.label;
+      if(box)result.push({id:`${edge.id}-label`,type:'text',x:box.x+box.width/2,y:box.y,text:label,fontFamily,fontSize:20,textAlign:'center',strokeColor:'#252525'});
     }
   }
   for (const node of laid.nodes) {
     const service=serviceFor(node),groupIds=[node.id+'-group'];
-    const customData={codexNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail};
+    const customData={codexNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail,parentID:node.parentID};
     if (service.cloud) {
       // Invisible bindable hit area, exactly the size of the service icon.
       // The cloud icon itself is the visual node; there is no visible blue box.
       result.push({id:node.id,type:'rectangle',x:node.x,y:node.y,width:node.width,height:node.height,strokeColor:'transparent',backgroundColor:'transparent',roughness:0,groupIds,customData});
       result.push({id:`${node.id}-icon`,type:'image',x:node.x,y:node.y,width:node.width,height:node.height,fileId:service.file.id,status:'saved',scale:[1,1],groupIds,customData});
-      result.push({id:`${node.id}-title`,type:'text',x:node.x+node.width/2,y:node.y+node.height+12,autoResize:true,text:wrap(node.title,22,2),fontFamily:1,fontSize:24,textAlign:'center',strokeColor:'#252525',groupIds,customData});
-      if (node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+node.width/2,y:node.y+node.height+20+wrap(node.title,22,2).split('\n').length*30,autoResize:true,text:wrap(service.name,23,1),fontFamily:1,fontSize:18,textAlign:'center',strokeColor:'#666666',groupIds,customData});
+      result.push({id:`${node.id}-title`,type:'text',x:node.x+node.width/2,y:node.y+node.height+12,autoResize:true,text:wrap(node.title,22,2),fontFamily,fontSize:24,textAlign:'center',strokeColor:'#252525',groupIds,customData});
+      if (node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+node.width/2,y:node.y+node.height+20+wrap(node.title,22,2).split('\n').length*30,autoResize:true,text:wrap(service.name,23,1),fontFamily,fontSize:18,textAlign:'center',strokeColor:'#666666',groupIds,customData});
     } else {
       const client = service.key==='client';
-      result.push({...common,id:node.id,type:client?'ellipse':'rectangle',x:node.x,y:node.y,width:node.width,height:node.height,
-        roundness:client?null:{type:3},backgroundColor:'#a5d8ff',groupIds,customData,
-        label:{text:wrap(node.title,18,3),fontFamily:1,fontSize:28,textAlign:'center',verticalAlign:'middle'}});
-      if (!client && node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+12,y:node.y+node.height+16,text:wrap(service.name,26,2),fontFamily:1,fontSize:18,strokeColor:'#666666',groupIds,customData});
+      const shape=node.shape==='circle'||node.shape==='ellipse'?'ellipse':node.shape==='diamond'?'diamond':node.shape==='rectangle'||node.shape==='roundedRectangle'?'rectangle':client?'ellipse':'rectangle';
+      result.push({...common,id:node.id,type:shape,x:node.x,y:node.y,width:node.width,height:node.height,
+        roundness:shape==='rectangle'&&node.shape!=='rectangle'?{type:3}:null,backgroundColor:colors[node.color]||'#a5d8ff',groupIds,customData,
+        label:{text:wrap(node.title,18,3),fontFamily,fontSize:grouped?20:28,textAlign:'center',verticalAlign:'middle'}});
+      if (!client && node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+12,y:node.y+node.height+16,text:wrap(service.name,26,2),fontFamily,fontSize:18,strokeColor:'#666666',groupIds,customData});
     }
   }
 
-  const header={...common,strokeColor:'#666666',strokeStyle:'dashed',backgroundColor:'transparent',roundness:{type:3}};
+  const header={...common,strokeColor:grouped?'transparent':'#666666',strokeStyle:grouped?'solid':'dashed',backgroundColor:'transparent',roundness:{type:3}};
   result.push({...header,id:'gemini-task',type:'rectangle',x:55,y:25,width:555,height:headerHeight(graph),groupIds:['task-header'],customData:{diagramFlows:(graph.flows||[]).map(flow=>({...flow,steps:flow.steps.map(step=>{const edge=graph.edges.find(e=>e.id===step.edgeID);return {...step,source:edge?.source,target:edge?.target};})}))}});
-  result.push({id:'gemini-task-text',type:'text',x:80,y:60,text:'Task: '+wrap(graph.title,30,3),fontFamily:1,fontSize:27,strokeColor:'#666666',groupIds:['task-header']});
+  result.push({id:'gemini-task-text',type:'text',x:80,y:grouped?25:60,text:(grouped?'':'Task: ')+wrap(graph.title,grouped?65:30,3),fontFamily,fontSize:27,strokeColor:'#666666',groupIds:['task-header']});
   const constraints=(graph.constraints||[]).slice(0,4);
   const constraintText=constraints.length?'Constraints:\n'+constraints.map(t=>'• '+wrap(t,37,2)).join('\n'):'Constraints:\nNot specified yet';
-  result.push({...header,id:'gemini-constraints',type:'rectangle',x:650,y:25,width:590,height:headerHeight(graph),groupIds:['constraints-header']});
-  result.push({id:'gemini-constraints-text',type:'text',x:675,y:48,text:constraintText,fontFamily:1,fontSize:22,strokeColor:'#666666',groupIds:['constraints-header']});
+  if(constraints.length||!grouped){result.push({...header,id:'gemini-constraints',type:'rectangle',x:650,y:25,width:590,height:headerHeight(graph),groupIds:['constraints-header']});
+  result.push({id:'gemini-constraints-text',type:'text',x:675,y:48,text:constraintText,fontFamily,fontSize:22,strokeColor:'#666666',groupIds:['constraints-header']});}
   let noteY = Math.max(...laid.nodes.map(n=>n.y+n.height))+170;
   for (const [index,note] of (graph.notes||[]).entries()) {
     const node=laid.nodes.find(n=>n.id===note.nodeID); if(!node)continue;
     result.push({...common,id:`gemini-note-${index}`,type:'rectangle',x:55+index*330,y:noteY,width:280,height:140,
       backgroundColor:'#f8c2d5',strokeWidth:1.8,roughness:1.1,
-      label:{text:wrap(note.text,23,4),fontFamily:1,fontSize:22,textAlign:'center'},customData:{noteFor:note.nodeID}});
+      label:{text:wrap(note.text,23,4),fontFamily,fontSize:22,textAlign:'center'},customData:{noteFor:note.nodeID}});
   }
   return result;
 }

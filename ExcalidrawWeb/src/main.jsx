@@ -4,14 +4,15 @@ import { Excalidraw, convertToExcalidrawElements, exportToBlob, restoreElements,
 import '@excalidraw/excalidraw/index.css';
 import './style.css';
 import { skeletonForGraph, safeAppState, filesForGraph } from './scene.mjs';
+import {editedGraph,managedElementIDs} from './arrange.mjs';
 import { FlowPlayer } from './FlowPlayer.jsx';
 import { placeServicePopover, selectedService } from './service-popover.mjs';
 
-let api, loading = true, timer, png = null, revision = 0, lastNotify = 0, mode = 'editor', selectedDetail = null, updateDetail, dismissedDetail = null, detailRevision = 0, pointerDown = false, pointerDragged = false, updateEpoch;
+let api, loading = true, timer, png = null, revision = 0, lastNotify = 0, mode = 'editor', selectedDetail = null, updateDetail, dismissedDetail = null, detailRevision = 0, pointerDown = false, pointerDragged = false, updateEpoch, loadGeneration=0;
 const post = payload => window.webkit?.messageHandlers?.nativeCanvas?.postMessage(payload);
 window.addEventListener('error', e => post({type:'error', message: e.message}));
 window.addEventListener('unhandledrejection', e => post({type:'error', message: String(e.reason?.message || e.reason)}));
-const toElements = graph => convertToExcalidrawElements(skeletonForGraph(graph), {regenerateIds:false});
+const toElements = async graph => convertToExcalidrawElements(await skeletonForGraph(graph), {regenerateIds:false});
 async function preview(elements, files = {}) {
   if (!elements.some(e => !e.isDeleted)) return null;
   const blob = await exportToBlob({ elements, files, appState: { viewBackgroundColor: '#ffffff', exportBackground: true, exportWithDarkMode: false }, mimeType: 'image/png', maxWidthOrHeight: 1800, exportPadding: 20 });
@@ -30,14 +31,19 @@ window.nativeCanvas = {
   async load(raw) {
     const payload = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (!api) return;
-    loading = true; revision = payload.revision; mode = payload.mode || 'editor'; png = null;
+    const generation=++loadGeneration;
+    loading = true;
+    try {
+    revision = payload.revision; mode = payload.mode || 'editor'; png = null;
     const saved = payload.scene ? JSON.parse(payload.scene) : null;
     const files = saved?.files || filesForGraph(payload.graph);
-    let elements = saved ? restoreElements(saved.elements, null) : toElements(payload.graph);
-    selectedDetail = null; dismissedDetail = null; updateDetail?.(null); updateEpoch?.(n=>n+1);
+    let elements = saved ? restoreElements(saved.elements, null) : await toElements(payload.graph);
+    if(generation!==loadGeneration)return "superseded";
+    selectedDetail = null; dismissedDetail = null; updateDetail?.(null);
     // Export loads the scene fonts before dimensions and the editor cache are built.
     png = await preview(elements, files);
     elements = restoreElements(elements, null, {refreshDimensions:true, repairBindings:true});
+    if(generation!==loadGeneration)return "superseded";
     api.resetScene();
     api.addFiles(Object.values(files));
     api.updateScene({elements, appState:{...(saved?.appState || {}), theme:payload.theme || 'light', viewBackgroundColor: saved?.appState?.viewBackgroundColor || '#ffffff', viewModeEnabled: mode === 'preview', zenModeEnabled: mode === 'preview'}, captureUpdate:CaptureUpdateAction.NEVER});
@@ -45,12 +51,30 @@ window.nativeCanvas = {
     await new Promise(resolve => setTimeout(resolve, 60));
     api.refresh();
     if (!saved || mode === 'preview') api.scrollToContent(elements, {fitToContent:true, viewportZoomFactor: mode === 'preview' ? 0.98 : 0.94, animate:false});
-    loading = false;
+    if(generation!==loadGeneration)return "superseded";
+    loading = false;updateEpoch?.(n=>n+1);
     if (mode === 'preview') {
       const image = await preview(elements, files);
       post({type:'thumbnail', image, revision});
     } else { await publish(true); }
     return "loaded";
+    } finally { if(generation===loadGeneration)loading=false; }
+  },
+  async arrange() {
+    if(!api||loading)return;
+    const old=api.getSceneElements(),graph=editedGraph(old);if(!graph.nodes.length)return;
+    const elements=await toElements(graph),managed=managedElementIDs(old);
+    for(const edge of graph.edges){managed.add(edge.id);managed.add(`${edge.id}-label`);for(const text of old.filter(e=>e.containerId===edge.id))managed.add(text.id);}
+    // Keep freehand annotations, notes and header content; only rearrange the
+    // managed graph. Excalidraw's undo history retains the previous positions.
+    const priorFlows=old.find(e=>e.id==='gemini-task')?.customData?.diagramFlows;
+    const task=elements.find(e=>e.id==='gemini-task');if(task&&priorFlows)task.customData.diagramFlows=priorFlows;
+    const headerIDs=new Set(['gemini-task','gemini-task-text','gemini-constraints','gemini-constraints-text']);
+    const next=[...elements.filter(e=>!headerIDs.has(e.id)),...old.filter(e=>!managed.has(e.id))];
+    api.addFiles(Object.values(filesForGraph(graph)));
+    api.updateScene({elements:next,appState:{selectedElementIds:{}},captureUpdate:CaptureUpdateAction.IMMEDIATELY});
+    api.scrollToContent(next,{fitToContent:true,viewportZoomFactor:0.9,animate:false});
+    updateEpoch?.(n=>n+1);await publish(true);
   },
   async flush() { clearTimeout(timer); return await publish(true); },
   setTheme(theme) { if (api && mode === 'editor') api.updateScene({appState:{theme},captureUpdate:CaptureUpdateAction.NEVER}); },
@@ -110,7 +134,7 @@ function App() {
     onPointerUp={()=>{const current=detailRevision;requestAnimationFrame(()=>{if(!pointerDragged && current===detailRevision && api && !loading && mode==='editor')showServiceDetails(api.getSceneElements(),api.getAppState(),true);});}}
     UIOptions={{canvasActions:{loadScene:false, saveToActiveFile:false, export:false, saveAsImage:true, toggleTheme:false}}}
     initialData={{appState:{viewBackgroundColor:'#ffffff',currentItemFontFamily:1,currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'#a5d8ff',currentItemFillStyle:'solid',currentItemRoughness:0.65}}}
-  />{mode === 'editor' && <FlowPlayer editor={editor} epoch={epoch}/>} {mode === 'editor' && detail && <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>
+  />{mode==='editor'&&<button className="arrange-diagram flow-controls" aria-label="Arrange diagram" onClick={()=>void window.nativeCanvas.arrange().catch(e=>post({type:'error',message:e.message}))}>Arrange</button>}{mode === 'editor' && <FlowPlayer editor={editor} epoch={epoch}/>} {mode === 'editor' && detail && <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>
     <header><div><strong>{detail.title || detail.service}</strong><span>{detail.service}</span></div><button type="button" aria-label="Close service explanation" onClick={closeDetail}>×</button></header>
     <div className="service-detail-scroll" tabIndex={0}><p>{detail.responsibilities || 'No explanation was included with this diagram. Ask Gemini why this service is needed.'}</p></div>
   </aside>}</>;

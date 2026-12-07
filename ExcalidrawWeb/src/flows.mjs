@@ -44,3 +44,16 @@ export function pointAlong(points,progress) {
   }
   return points.at(-1);
 }
+
+export function smoothPath(points,rounded=false){
+ if(!points.length)return '';
+ let d=`M ${points[0].x} ${points[0].y}`;
+ if(!rounded||points.length<3)return d+points.slice(1).map(p=>` L ${p.x} ${p.y}`).join('');
+ // Catmull–Rom interpolation follows the same control-point convention used
+ // by RoughJS for Excalidraw's rounded linear elements.
+ for(let i=0;i<points.length-1;i++){
+  const a=points[Math.max(0,i-1)],b=points[i],c=points[i+1],e=points[Math.min(points.length-1,i+2)];
+  d+=` C ${b.x+(c.x-a.x)/6} ${b.y+(c.y-a.y)/6}, ${c.x-(e.x-b.x)/6} ${c.y-(e.y-b.y)/6}, ${c.x} ${c.y}`;
+ }
+ return d;
+}

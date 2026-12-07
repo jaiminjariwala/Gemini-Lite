@@ -6,33 +6,33 @@ const graph = {
  nodes:[['client','Viewer','Web app'],['api','Application API','AWS Lambda'],['catalog','Catalog','PostgreSQL'],['cdn','Video delivery','CloudFront'],['storage','Video files','Amazon S3'],['queue','Encoding jobs','Amazon SQS'],['worker','Video encoder','Amazon EC2']].map(([id,title,service])=>({id,title,service,detail:`Why ${title} is needed`,x:0,y:0})),
  edges:[['client','api'],['api','catalog'],['client','cdn'],['cdn','storage'],['api','queue'],['queue','worker'],['worker','storage']].map(([source,target],i)=>({id:'e'+i,source,target,label:'Request'}))
 };
-test('layout separates cards even when every model coordinate overlaps',()=>{
- const layout=layoutGraph(graph);
+test('layout separates cards even when every model coordinate overlaps',async()=>{
+ const layout=await layoutGraph(graph);
  for(let i=0;i<layout.nodes.length;i++)for(let j=i+1;j<layout.nodes.length;j++){
   const a=layout.nodes[i],b=layout.nodes[j];
   assert.ok(a.x+a.width<=b.x || b.x+b.width<=a.x || a.y+a.height<=b.y || b.y+b.height<=a.y,`${a.id} overlaps ${b.id}`);
  }
  for(const e of layout.edges){assert.ok(e.route.points.length>=2);assert.ok(e.route.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));}
 });
-test('service names select recognizable assets without assigning cloud vendors to generic services',()=>{
+test('service names select recognizable assets without assigning cloud vendors to generic services',async()=>{
  assert.equal(serviceFor(graph.nodes.find(n=>n.id==='storage')).name,'Amazon S3');
  assert.equal(serviceFor(graph.nodes.find(n=>n.id==='catalog')).name,'PostgreSQL');
- const files=filesForGraph(graph),elements=skeletonForGraph(graph);
+ const files=filesForGraph(graph),elements=await skeletonForGraph(graph);
  for(const image of elements.filter(e=>e.type==='image'))assert.ok(files[image.fileId]?.dataURL);
  assert.ok(elements.find(e=>e.id==='storage-icon').fileId.includes('s3'));
  assert.equal(elements.find(e=>e.id==='storage').customData.responsibilities,'Why Video files is needed');
  for(const e of elements.filter(e=>e.type==='arrow')){assert.ok(e.start.id);assert.ok(e.end.id);}
 });
-test('cycles and disconnected components remain layoutable',()=>{
+test('cycles and disconnected components remain layoutable',async()=>{
  const cyclic={...graph,edges:[...graph.edges,{id:'reverse',source:'storage',target:'api',label:'Callback'}],nodes:[...graph.nodes,{id:'extra',title:'Standalone',service:'Service',x:0,y:0}]};
- assert.equal(layoutGraph(cyclic).nodes.length,8);
- assert.ok(skeletonForGraph(cyclic).length>0);
+ assert.equal((await layoutGraph(cyclic)).nodes.length,8);
+ assert.ok((await skeletonForGraph(cyclic)).length>0);
 });
 test('only serializable canvas preferences are persisted',()=>assert.deepEqual(safeAppState({scrollX:3,collaborators:new Map(),selectedElementIds:{secret:true}}),{viewBackgroundColor:undefined,scrollX:3,scrollY:undefined,zoom:undefined,gridSize:undefined}));
 
-test('whiteboard presentation matches the reference vocabulary',()=>{
+test('whiteboard presentation matches the reference vocabulary',async()=>{
  const annotated={...graph,constraints:['MVP web app'],notes:[{nodeID:'api',text:'What validates the request?'}]};
- const elements=skeletonForGraph(annotated);
+ const elements=await skeletonForGraph(annotated);
  assert.equal(elements.find(e=>e.id==='client').type,'ellipse');
  assert.equal(elements.find(e=>e.id==='storage').backgroundColor,'transparent');
  assert.equal(elements.find(e=>e.id==='storage').strokeColor,'transparent');
@@ -47,9 +47,9 @@ test('whiteboard presentation matches the reference vocabulary',()=>{
  }
 });
 
-test('cloud nodes use their actual vendor icons without blue containers',()=>{
+test('cloud nodes use their actual vendor icons without blue containers',async()=>{
  const g={title:'GCP',nodes:[{id:'gcs',title:'Files',service:'Google Cloud Storage',x:0,y:0}],edges:[]};
- const scene=skeletonForGraph(g);
+ const scene=await skeletonForGraph(g);
  assert.equal(serviceFor(g.nodes[0]).key,'gcp-storage');
  assert.equal(scene.find(e=>e.id==='gcs').strokeColor,'transparent');
  assert.equal(scene.find(e=>e.id==='gcs-icon').width,scene.find(e=>e.id==='gcs').width);
@@ -57,8 +57,8 @@ test('cloud nodes use their actual vendor icons without blue containers',()=>{
  assert.equal(serviceFor({title:'API',service:'AWS API Gateway'}).cloud,true);
 });
 
-test('routed arrows meet actual node boundaries including caption spacing',()=>{
- const layout=layoutGraph(graph),elements=skeletonForGraph(graph);
+test('routed arrows meet actual node boundaries including caption spacing',async()=>{
+ const layout=await layoutGraph(graph),elements=await skeletonForGraph(graph);
  for(const edge of graph.edges){
   const arrow=elements.find(e=>e.id===edge.id);
   for(const [id,point] of [[edge.source,arrow.points[0]],[edge.target,arrow.points.at(-1)]]){
@@ -67,4 +67,24 @@ test('routed arrows meet actual node boundaries including caption spacing',()=>{
    assert.ok(Math.min(Math.abs(x-n.x),Math.abs(x-n.x-n.width),Math.abs(y-n.y),Math.abs(y-n.y-n.height))<0.1);
   }
  }
+});
+
+test('side-by-side services have one straight connector, with labels outside nodes',async()=>{
+ const graph={title:'Upload',direction:'right',nodes:[{id:'a',title:'Upload API',service:'AWS Lambda',x:0,y:0},{id:'b',title:'Photos',service:'Amazon S3',x:0,y:0}],edges:[{id:'save',source:'a',target:'b',label:'Save file'}]};
+ const layout=await layoutGraph(graph),route=layout.edges[0].route;
+ assert.equal(route.points.length,2);assert.equal(route.points[0].y,route.points[1].y);
+ for(const n of layout.nodes){const l=route.label;assert.ok(l.x+l.width<=n.x||l.x>=n.x+n.width||l.y+l.height<=n.y||l.y>=n.y+n.height);}
+});
+test('nested Hub/Leaf groups contain their children with two straight opposing stream arrows',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const graph=JSON.parse(await readFile(new URL('./fixtures/grouped-streams.json',import.meta.url),'utf8'));
+ const layout=await layoutGraph(graph),scene=await skeletonForGraph(graph);
+ for(const child of [...layout.nodes,...layout.groups].filter(n=>n.parentID)){
+  const parent=layout.groups.find(g=>g.id===child.parentID);
+  assert.ok(child.x>=parent.x+20&&child.y>=parent.y+50&&child.x+child.width<=parent.x+parent.width-20&&child.y+child.height<=parent.y+parent.height-20);
+ }
+ for(const edge of layout.edges){assert.equal(edge.route.points.length,2);assert.equal(edge.route.points[0].y,edge.route.points[1].y);}
+ assert.equal(scene.find(e=>e.id==='hub-out').type,'ellipse');
+ assert.equal(scene.find(e=>e.id==='hub').backgroundColor,'#ffc9c9');
+ assert.ok(scene.findIndex(e=>e.id==='hub')<scene.findIndex(e=>e.id==='hub-out'));
 });
