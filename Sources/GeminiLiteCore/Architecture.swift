@@ -24,14 +24,26 @@ public struct DiagramNote: Codable, Equatable, Sendable {
     public var nodeID: String
     public var text: String
 }
+public struct FlowStep: Codable, Equatable, Sendable {
+    public var edgeID: String
+    public var explanation: String
+    public init(edgeID: String, explanation: String) { self.edgeID = edgeID; self.explanation = explanation }
+}
+public struct DiagramFlow: Codable, Identifiable, Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var steps: [FlowStep]
+    public init(id: String, title: String, steps: [FlowStep]) { self.id = id; self.title = title; self.steps = steps }
+}
 public struct Architecture: Codable, Equatable, Sendable {
     public var title: String
     public var nodes: [ServiceNode]
     public var constraints: [String]? = nil
     public var notes: [DiagramNote]? = nil
     public var edges: [ServiceEdge]
-    public init(title: String = "Untitled architecture", nodes: [ServiceNode] = [], edges: [ServiceEdge] = [], constraints: [String]? = nil, notes: [DiagramNote]? = nil) {
-        self.title = title; self.nodes = nodes; self.edges = edges; self.constraints = constraints; self.notes = notes
+    public var flows: [DiagramFlow]? = nil
+    public init(title: String = "Untitled architecture", nodes: [ServiceNode] = [], edges: [ServiceEdge] = [], constraints: [String]? = nil, notes: [DiagramNote]? = nil, flows: [DiagramFlow]? = nil) {
+        self.title = title; self.nodes = nodes; self.edges = edges; self.constraints = constraints; self.notes = notes; self.flows = flows
     }
     public func validated() throws -> Architecture {
         guard nodes.count <= 60, edges.count <= 120, title.count <= 200 else { throw CoreError.invalidDiagram }
@@ -41,10 +53,14 @@ public struct Architecture: Codable, Equatable, Sendable {
         guard ids.count == nodes.count, Set(edges.map(\.id)).count == edges.count,
               nodes.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && $0.title.count <= 100 && $0.service.count <= 100 && $0.detail.count <= 1000 && $0.x.isFinite && $0.y.isFinite && (0...2000).contains($0.x) && (0...1400).contains($0.y) }),
               edges.allSatisfy({ ids.contains($0.source) && ids.contains($0.target) && $0.source != $0.target && $0.label.count <= 160 }) else { throw CoreError.invalidDiagram }
+        let paths = flows ?? []
+        let edgeIDs = Set(edges.map(\.id))
+        guard paths.count <= 8, Set(paths.map(\.id)).count == paths.count,
+              paths.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && $0.title.count <= 100 && !$0.steps.isEmpty && $0.steps.count <= 24 && $0.steps.allSatisfy({ edgeIDs.contains($0.edgeID) && !$0.explanation.isEmpty && $0.explanation.count <= 600 }) }) else { throw CoreError.invalidDiagram }
         return self
     }
     public mutating func removeNode(_ id: String) {
-        nodes.removeAll { $0.id == id }; edges.removeAll { $0.source == id || $0.target == id }; notes?.removeAll { $0.nodeID == id }
+        nodes.removeAll { $0.id == id }; edges.removeAll { $0.source == id || $0.target == id }; notes?.removeAll { $0.nodeID == id }; flows?.removeAll { flow in flow.steps.contains { step in !edges.contains { $0.id == step.edgeID } } }
     }
     public static let example = Architecture(title: "File upload & retrieval", nodes: [
         .init(id: "client", title: "Client", service: "Web / mobile", detail: "Requests a signed upload URL", x: 70, y: 245),

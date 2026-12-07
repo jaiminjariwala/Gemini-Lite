@@ -36,6 +36,20 @@ final class ArchitectureTests: XCTestCase {
         graph.notes = validNotes; graph.removeNode("client")
         XCTAssertTrue(graph.notes?.isEmpty == true); XCTAssertNoThrow(try graph.validated())
     }
+    func testFlowValidationAndPersistence() throws {
+        var graph = Architecture.example
+        graph.flows = [.init(id: "upload", title: "Upload a file", steps: [.init(edgeID: graph.edges[0].id, explanation: "The client asks the API to upload a file.")])]
+        XCTAssertNoThrow(try graph.validated())
+        XCTAssertEqual(try JSONDecoder().decode(Architecture.self, from: JSONEncoder().encode(graph)), graph)
+        graph.flows![0].steps[0].edgeID = "missing"
+        XCTAssertThrowsError(try graph.validated())
+        graph.flows![0].steps[0].edgeID = graph.edges[0].id
+        graph.removeNode("client")
+        XCTAssertTrue(graph.flows!.isEmpty)
+        XCTAssertNoThrow(try graph.validated())
+        let old = try JSONDecoder().decode(Architecture.self, from: Data(#"{"title":"Old","nodes":[],"edges":[]}"#.utf8))
+        XCTAssertNil(old.flows)
+    }
     func testReplyValidation() throws {
         let reply = try ModelReply.decode("```json\n{\"text\":\"Hello\",\"diagram\":null}\n```")
         XCTAssertEqual(reply.text, "Hello")

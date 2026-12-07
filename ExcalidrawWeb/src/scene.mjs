@@ -121,7 +121,7 @@ export function skeletonForGraph(graph) {
     if (edge.label) {
       const label = wrap(edge.label,18,3), width = Math.min(230,Math.max(100,...label.split('\n').map(l=>l.length*13))), height = label.split('\n').length*27+8;
       const position = labelPosition(route.x,route.y,width,height);
-      result.push({id:`${edge.id}-label`,type:'text',x:position.x,y:position.y-height/2-18,text:label,fontFamily:1,fontSize:20,textAlign:'center',strokeColor:'#252525'});
+      result.push({id:`${edge.id}-label`,type:'text',x:position.x+width/2,y:position.y-height/2-18,text:label,fontFamily:1,fontSize:20,textAlign:'center',strokeColor:'#252525'});
     }
   }
   for (const node of laid.nodes) {
@@ -132,8 +132,8 @@ export function skeletonForGraph(graph) {
       // The cloud icon itself is the visual node; there is no visible blue box.
       result.push({id:node.id,type:'rectangle',x:node.x,y:node.y,width:node.width,height:node.height,strokeColor:'transparent',backgroundColor:'transparent',roughness:0,groupIds,customData});
       result.push({id:`${node.id}-icon`,type:'image',x:node.x,y:node.y,width:node.width,height:node.height,fileId:service.file.id,status:'saved',scale:[1,1],groupIds,customData});
-      result.push({id:`${node.id}-title`,type:'text',x:node.x+(node.width-220)/2,y:node.y+node.height+12,width:220,autoResize:false,text:wrap(node.title,22,2),fontFamily:1,fontSize:24,textAlign:'center',strokeColor:'#252525',groupIds,customData});
-      if (node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+(node.width-220)/2,y:node.y+node.height+20+wrap(node.title,22,2).split('\n').length*30,width:220,autoResize:false,text:wrap(service.name,23,1),fontFamily:1,fontSize:18,strokeColor:'#666666',groupIds,customData});
+      result.push({id:`${node.id}-title`,type:'text',x:node.x+node.width/2,y:node.y+node.height+12,autoResize:true,text:wrap(node.title,22,2),fontFamily:1,fontSize:24,textAlign:'center',strokeColor:'#252525',groupIds,customData});
+      if (node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+node.width/2,y:node.y+node.height+20+wrap(node.title,22,2).split('\n').length*30,autoResize:true,text:wrap(service.name,23,1),fontFamily:1,fontSize:18,textAlign:'center',strokeColor:'#666666',groupIds,customData});
     } else {
       const client = service.key==='client';
       result.push({...common,id:node.id,type:client?'ellipse':'rectangle',x:node.x,y:node.y,width:node.width,height:node.height,
@@ -144,7 +144,7 @@ export function skeletonForGraph(graph) {
   }
 
   const header={...common,strokeColor:'#666666',strokeStyle:'dashed',backgroundColor:'transparent',roundness:{type:3}};
-  result.push({...header,id:'gemini-task',type:'rectangle',x:55,y:25,width:555,height:headerHeight(graph),groupIds:['task-header']});
+  result.push({...header,id:'gemini-task',type:'rectangle',x:55,y:25,width:555,height:headerHeight(graph),groupIds:['task-header'],customData:{diagramFlows:(graph.flows||[]).map(flow=>({...flow,steps:flow.steps.map(step=>{const edge=graph.edges.find(e=>e.id===step.edgeID);return {...step,source:edge?.source,target:edge?.target};})}))}});
   result.push({id:'gemini-task-text',type:'text',x:80,y:60,text:'Task: '+wrap(graph.title,30,3),fontFamily:1,fontSize:27,strokeColor:'#666666',groupIds:['task-header']});
   const constraints=(graph.constraints||[]).slice(0,4);
   const constraintText=constraints.length?'Constraints:\n'+constraints.map(t=>'• '+wrap(t,37,2)).join('\n'):'Constraints:\nNot specified yet';
