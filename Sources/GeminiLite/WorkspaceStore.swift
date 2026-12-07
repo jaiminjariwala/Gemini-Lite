@@ -245,7 +245,19 @@ enum Credentials {
                 if let flush = canvasFlusher, let latest = try await flush() { canvasScene = latest }
                 let reply = try await CloudClient.complete(connection: config, token: token, turns: sentTurns, context: sentContext, diagram: sentGraph, canvasScene: canvasScene?.modelContext, attachments: sentAttachments)
                 try Task.checkCancellation()
-                turns.append(.init(role: "assistant", text: reply.text, diagram: reply.diagram))
+                var assistant = ChatTurn(role: "assistant", text: reply.text, diagram: reply.diagram)
+                if let weatherRequest = reply.weatherRequest {
+                    assistant.diagram = nil
+                    do {
+                        let weather = try await WeatherClient.fetch(weatherRequest)
+                        try Task.checkCancellation()
+                        assistant.weather = weather
+                        assistant.text = (try? await CloudClient.weatherAnswer(connection: config, token: token, question: prompt, snapshot: weather)) ?? weather.fallbackAnswer()
+                    } catch is CancellationError { throw CancellationError() }
+                    catch { assistant.text = error.localizedDescription }
+                }
+                try Task.checkCancellation()
+                turns.append(assistant)
                 // Proposals stay in the chat until explicitly applied; never overwrite edits made while waiting.
             } catch is CancellationError {
                 draft = text; attachments = sentAttachments

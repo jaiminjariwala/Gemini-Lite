@@ -1,0 +1,8 @@
+Weather Froggy reference illustrations by Oddfellows for Google. Copyright belongs to their respective owners; these assets are excluded from this repository’s software license. No endorsement or affiliation is implied.
+Reference: https://oddfellows.tv/work/weatherfroggy
+
+sunny.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/Oddfellows_Froggy_Beach_001.jpg
+night.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/25_Urban-Park-Chasing-Fireflies-scaled.jpg
+rain.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/260_Mushroom-House-Listening-to-Music-scaled.jpg
+snow.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/Froggy_Cafe_Generic_LightSnow_Writing-scaled.jpg
+Images are bundled unmodified from the user-provided reference.

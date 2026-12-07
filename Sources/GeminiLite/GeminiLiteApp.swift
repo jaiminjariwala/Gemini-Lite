@@ -175,6 +175,7 @@ struct WorkspaceView: View {
                                         HStack { Spacer(minLength: 30); Text(turn.text).font(.ui(size: 13)).padding(14).background(Design.subtle, in: RoundedRectangle(cornerRadius: 14)).textSelection(.enabled) }
                                     }.frame(maxWidth: .infinity, alignment: .trailing)
                                 } else {
+                                    if let weather = turn.weather, !weather.days.isEmpty { WeatherCard(snapshot: weather) }
                                     Text(.init(turn.text)).font(.ui(size: 13)).lineSpacing(5).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                                     if let diagram = turn.diagram {
                                         DiagramProposal(diagram: diagram, useCachedPreview: turn.previewStyleVersion == 6 || (store.activeProposalID == turn.id && store.canvasScene != nil), png: store.activeProposalID == turn.id ? (store.canvasScene?.previewPNG ?? turn.previewPNG) : turn.previewPNG, onThumbnail: { store.cacheThumbnail($0, turnID: turn.id) }) {
