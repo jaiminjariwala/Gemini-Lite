@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+.DS_Store
+ExcalidrawWeb/node_modules/
+Sources/GeminiLite/Resources/Excalidraw/
+
+.env
+.env.*
+*.log

@@ -1,0 +1,5 @@
+Original Gemini icon: Google LLC.
+Source: https://commons.wikimedia.org/wiki/File:Google_Gemini_icon_2025.svg
+Vector: https://upload.wikimedia.org/wikipedia/commons/1/1d/Google_Gemini_icon_2025.svg
+GeminiLite.svg retains the original vector fills and adds a black contour.
+Google and Gemini marks belong to Google LLC. Gemini Lite is an independent project.

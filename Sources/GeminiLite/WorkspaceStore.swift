@@ -1,0 +1,245 @@
+import SwiftUI
+import Combine
+import Security
+import LocalAuthentication
+import GeminiLiteCore
+
+struct Conversation: Codable, Identifiable {
+    var id = UUID()
+    var title: String = "New chat"
+    var turns: [ChatTurn] = []
+    var graph = Architecture()
+    var activeProposalID: UUID?
+    var canvasScene: ExcalidrawScene?
+}
+struct SavedWorkspace: Codable { var conversations: [Conversation]; var activeID: UUID?; var connection: CloudConnection }
+
+enum Credentials {
+    static func read(host: String, allowInteraction: Bool = false, service: String = "dev.codexlite.native.cloud") -> String {
+        var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: host, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        if !allowInteraction {
+            let authentication = LAContext(); authentication.interactionNotAllowed = true
+            query[kSecUseAuthenticationContext as String] = authentication
+        }
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+    static func write(_ token: String, host: String, service: String = "dev.codexlite.native.cloud") throws {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: host]
+        if token.isEmpty { SecItemDelete(query as CFDictionary); return }
+        let data = Data(token.utf8)
+        let result = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if result == errSecItemNotFound {
+            var add = query; add[kSecValueData as String] = data; add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            let status = SecItemAdd(add as CFDictionary, nil)
+            guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+        } else if result != errSecSuccess { throw NSError(domain: NSOSStatusErrorDomain, code: Int(result)) }
+    }
+}
+@MainActor final class WorkspaceStore: ObservableObject {
+    @Published var conversations: [Conversation] = []
+    @Published var activeID: UUID?
+    @Published var turns: [ChatTurn] = []
+    @Published var graph = Architecture()
+    @Published private(set) var activeProposalID: UUID?
+    @Published var canvasScene: ExcalidrawScene?
+    @Published var canvasRevision = 0
+    var canvasFlusher: (@MainActor () async throws -> ExcalidrawScene?)?
+    @Published var connection = CloudConnection()
+    var sessionToken = ""
+    @Published var projectAttachedToComposer = false
+    @Published var project: ProjectSnapshot?
+    @Published var selectedFiles: Set<String> = []
+    @Published var selectedFile: String?
+    @Published var attachments: [ChatAttachment] = []
+    @Published var draft = ""
+    @Published var error: String?
+    @Published var isSending = false
+    @Published var isImporting = false
+    @Published var isReadingAttachments = false
+    private var attachmentQueue: [(UUID?, URL)] = []
+    @Published var showSettings = false
+    @Published var showProject = false
+    @Published var pane: String = "Architecture"
+    private var requestTask: Task<Void, Never>?
+    private var saveTask: Task<Void, Never>?
+    private var didRestoreLaunchDraft = false
+    private let saveURL: URL
+    init() {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("CodexLiteNative")
+        saveURL = folder.appendingPathComponent("workspace.json")
+        if let data = try? Data(contentsOf: saveURL), let state = try? JSONDecoder().decode(SavedWorkspace.self, from: data) {
+            conversations = state.conversations; connection = state.connection
+            if let active = conversations.first(where: { $0.id == state.activeID }) ?? conversations.first { activeID = active.id; turns = active.turns; graph = active.graph; activeProposalID = active.activeProposalID; canvasScene = active.canvasScene }
+        }
+        if conversations.isEmpty { newChat() }
+        if CommandLine.arguments.contains("--connection") { showSettings = true }
+        if CommandLine.arguments.contains("--preview") {
+            // Explicit preview mode uses a local sample, never a simulated cloud response.
+            graph = .example; turns = [.init(role: "assistant", text: "Example architecture · edit any service, connect nodes, or import your project to explore its deployment options.", diagram: .example)]
+        }
+    }
+    func restoreLaunchDraft() {
+        guard !didRestoreLaunchDraft else { return }
+        didRestoreLaunchDraft = true
+        if let index = CommandLine.arguments.firstIndex(of: "--open-project"), CommandLine.arguments.indices.contains(index + 1) {
+            importProject(URL(fileURLWithPath: CommandLine.arguments[index + 1]), showReview: false)
+        }
+        guard let index = CommandLine.arguments.firstIndex(of: "--restore-draft"), CommandLine.arguments.indices.contains(index + 1) else { return }
+        do {
+            let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[index + 1]))
+            guard data.count <= 200_000, let recovered = String(data: data, encoding: .utf8) else { return }
+            if draft.isEmpty { draft = recovered }
+        } catch { self.error = "Could not restore the saved draft: \(error.localizedDescription)" }
+    }
+    var host: String { (try? connection.url().host) ?? "" }
+    var connected: Bool { !sessionToken.isEmpty }
+    var chatHistory: [Conversation] {
+        conversations.compactMap { saved in
+            var chat = saved
+            if chat.id == activeID { chat.turns = turns }
+            guard let firstPrompt = chat.turns.first(where: { $0.role == "user" }) else { return nil }
+            if chat.title == "New chat" { chat.title = String(firstPrompt.text.prefix(55)) }
+            return chat
+        }
+    }
+    var selectedSource: String { project?.context(selected: selectedFiles) ?? "" }
+    func persist() {
+        guard !CommandLine.arguments.contains("--preview") else { return }
+        if let index = conversations.firstIndex(where: { $0.id == activeID }) { conversations[index].turns = turns; conversations[index].graph = graph; conversations[index].activeProposalID = activeProposalID; conversations[index].canvasScene = canvasScene }
+        do {
+            try FileManager.default.createDirectory(at: saveURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(SavedWorkspace(conversations: conversations, activeID: activeID, connection: connection))
+            try data.write(to: saveURL, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: saveURL.path)
+        } catch { self.error = "Could not save this workspace: \(error.localizedDescription)" }
+    }
+    func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { try? await Task.sleep(for: .milliseconds(350)); if !Task.isCancelled { persist() } }
+    }
+    func newChat() {
+        guard !isSending else { return }
+        if activeID != nil, turns.isEmpty, draft.isEmpty, project == nil, attachments.isEmpty, graph.nodes.isEmpty { return }
+        if activeID != nil { persist() }
+        let chat = Conversation(); conversations.insert(chat, at: 0); activeID = chat.id; turns = []; graph = Architecture(); resetContext(); persist()
+    }
+    func openChat(_ chat: Conversation) {
+        guard !isSending else { return }; persist(); activeID = chat.id; turns = chat.turns; graph = chat.graph; resetContext(); activeProposalID = chat.activeProposalID; canvasScene = chat.canvasScene; persist()
+    }
+    func deleteChat(_ id: UUID) {
+        guard !isSending else { return }
+        conversations.removeAll { $0.id == id }
+        if activeID == id {
+            if let first = conversations.first { activeID = first.id; turns = first.turns; graph = first.graph; resetContext(); activeProposalID = first.activeProposalID; canvasScene = first.canvasScene }
+            else { activeID = nil; newChat() }
+        }
+        persist()
+    }
+    private func resetContext() { canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
+    func apply(_ proposal: Architecture) {
+        do { _ = try proposal.validated(); graph = proposal; canvasScene = nil; canvasRevision += 1; activeProposalID = nil; pane = "Architecture"; scheduleSave() } catch { self.error = error.localizedDescription }
+    }
+    func openDiagram(_ diagram: Architecture, proposalID: UUID) {
+        if activeProposalID != proposalID { apply(diagram); activeProposalID = proposalID }
+        pane = "Architecture"; scheduleSave()
+    }
+    func cacheThumbnail(_ png: String, turnID: UUID) {
+        guard png.hasPrefix("data:image/png;base64,"), png.utf8.count < 3_000_000,
+              let i = turns.firstIndex(where: { $0.id == turnID }), turns[i].previewPNG != png else { return }
+        turns[i].previewPNG = png; scheduleSave()
+    }
+    func receiveScene(_ scene: ExcalidrawScene, revision: Int) {
+        guard revision == canvasRevision, canvasScene != scene else { return }
+        canvasScene = scene; scheduleSave()
+    }
+    func importFolder(showReview: Bool = true) {
+        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
+        panel.message = "Choose a project. Review the files before sending any code."
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        importProject(folder, showReview: showReview)
+    }
+    func importProject(_ folder: URL, showReview: Bool = true, attachToComposer: Bool = false) {
+        guard !isSending, !isImporting else { return }
+        isImporting = true
+        let chatID = activeID
+        Task {
+            defer { isImporting = false }
+            do {
+                let snapshot = try await Task.detached(priority: .userInitiated) {
+                    let access = folder.startAccessingSecurityScopedResource()
+                    defer { if access { folder.stopAccessingSecurityScopedResource() } }
+                    return try ProjectImporter.scan(folder)
+                }.value
+                guard activeID == chatID else { return }
+                project = snapshot; selectedFiles = Set(snapshot.files.map(\.path)); selectedFile = snapshot.files.first?.path; showProject = showReview; projectAttachedToComposer = attachToComposer
+                if !showReview { pane = "Files" }
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+    func chooseAttachments() {
+        guard !isSending else { return }
+        let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = true; panel.allowsMultipleSelection = true
+        panel.message = "Choose files or a project folder. Review attachments before sending."
+        if panel.runModal() == .OK { attach(panel.urls) }
+    }
+    func attach(_ urls: [URL]) {
+        guard !isSending else { return }
+        attachmentQueue += urls.map { (activeID, $0) }
+        guard !isReadingAttachments else { return }
+        isReadingAttachments = true
+        Task {
+            defer { isReadingAttachments = false }
+            var problems: [String] = []
+            while !attachmentQueue.isEmpty {
+                let (chatID, url) = attachmentQueue.removeFirst()
+                guard chatID == activeID else { continue }
+                do {
+                    let isDirectory = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+                    if isDirectory && !["pages", "key", "numbers", "rtfd"].contains(url.pathExtension.lowercased()) { importProject(url, showReview: false, attachToComposer: true); continue }
+                    let file = try await Task.detached(priority: .userInitiated) { try AttachmentImporter.load(url) }.value
+                    guard chatID == activeID else { continue }
+                    var next = attachments.filter { $0.id != file.id }; next.append(file)
+                    try ChatAttachment.validate(next); attachments = next
+                } catch { problems.append(error.localizedDescription) }
+            }
+            if !problems.isEmpty { error = problems.joined(separator: "\n") }
+        }
+    }
+    func removeAttachment(_ id: String) { attachments.removeAll { $0.id == id } }
+    func send() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (!text.isEmpty || !attachments.isEmpty), !isSending, !isReadingAttachments else { return }
+        let token = sessionToken
+        guard !token.isEmpty else { showSettings = true; return }
+        let sentAttachments = attachments
+        let prompt = text.isEmpty ? "Help me understand the attached files." : text
+        var userTurn = ChatTurn(role: "user", text: prompt)
+        userTurn.attachments = sentAttachments.map(\.label)
+        turns.append(userTurn); draft = ""; attachments = []; isSending = true
+        if let i = conversations.firstIndex(where: { $0.id == activeID }), conversations[i].title == "New chat" { conversations[i].title = String(prompt.prefix(55)) }
+        let sentTurns = turns, sentGraph = graph, sentContext = selectedSource, config = connection
+        persist()
+        requestTask = Task {
+            defer { isSending = false; persist() }
+            do {
+                if let flush = canvasFlusher, let latest = try await flush() { canvasScene = latest }
+                let reply = try await CloudClient.complete(connection: config, token: token, turns: sentTurns, context: sentContext, diagram: sentGraph, canvasScene: canvasScene?.modelContext, attachments: sentAttachments)
+                try Task.checkCancellation()
+                turns.append(.init(role: "assistant", text: reply.text, diagram: reply.diagram))
+                // Proposals stay in the chat until explicitly applied; never overwrite edits made while waiting.
+            } catch is CancellationError {
+                draft = text; attachments = sentAttachments
+                if turns.last?.id == userTurn.id { turns.removeLast() }
+            } catch {
+                if !Task.isCancelled {
+                    draft = text; attachments = sentAttachments
+                    if turns.last?.id == userTurn.id { turns.removeLast() }
+                    self.error = error.localizedDescription
+                }
+            }
+        }
+    }
+    func cancel() { requestTask?.cancel() }
+}

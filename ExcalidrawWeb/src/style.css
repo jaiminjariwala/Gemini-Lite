@@ -1,0 +1,2 @@
+html, body, #root { margin:0; width:100%; height:100%; overflow:hidden; }
+.excalidraw { --color-primary:#55545b; --color-primary-darker:#303037; --color-primary-darkest:#24242a; --color-primary-light:#e8e7ed; --color-surface-primary-container:#efedf5; }

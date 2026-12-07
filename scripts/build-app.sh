@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [ ! -d ExcalidrawWeb/node_modules ]; then npm ci --prefix ExcalidrawWeb --no-audit --no-fund; fi
+npm run build --prefix ExcalidrawWeb
+swift build -c release
+app="$PWD/.build/Gemini Lite.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp .build/release/GeminiLite "$app/Contents/MacOS/GeminiLite"
+cp -R .build/release/GeminiLite_GeminiLite.bundle "$app/Contents/Resources/"
+cat > "$app/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.codexlite.native</string>
+<key>CFBundleName</key><string>Gemini Lite</string>
+<key>CFBundleDisplayName</key><string>Gemini Lite</string>
+<key>CFBundleIconFile</key><string>GeminiLite</string>
+<key>CFBundleExecutable</key><string>GeminiLite</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>Read selected Pages, Numbers, and Keynote documents by exporting a temporary PDF for attachment analysis.</string>
+<key>NSMicrophoneUsageDescription</key><string>Dictate messages into the composer. Audio is processed by Apple's on-device speech transcription.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Convert your spoken message to editable text.</string>
+</dict></plist>
+PLIST
+swift scripts/make-icon.swift "$app/Contents/Resources/GeminiLite.icns"
+codesign --force --deep --sign - "$app"
+printf 'Built: %s\n' "$app"
+du -sh "$app"

@@ -1,0 +1,93 @@
+import Foundation
+
+public struct ServiceNode: Codable, Identifiable, Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var service: String
+    public var detail: String
+    public var x: Double
+    public var y: Double
+    public init(id: String = UUID().uuidString, title: String, service: String, detail: String = "", x: Double, y: Double) {
+        self.id = id; self.title = title; self.service = service; self.detail = detail; self.x = x; self.y = y
+    }
+}
+public struct ServiceEdge: Codable, Identifiable, Equatable, Sendable {
+    public var id: String
+    public var source: String
+    public var target: String
+    public var label: String
+    public init(id: String = UUID().uuidString, source: String, target: String, label: String = "") {
+        self.id = id; self.source = source; self.target = target; self.label = label
+    }
+}
+public struct Architecture: Codable, Equatable, Sendable {
+    public var title: String
+    public var nodes: [ServiceNode]
+    public var edges: [ServiceEdge]
+    public init(title: String = "Untitled architecture", nodes: [ServiceNode] = [], edges: [ServiceEdge] = []) {
+        self.title = title; self.nodes = nodes; self.edges = edges
+    }
+    public func validated() throws -> Architecture {
+        guard nodes.count <= 60, edges.count <= 120, title.count <= 200 else { throw CoreError.invalidDiagram }
+        let ids = Set(nodes.map(\.id))
+        guard ids.count == nodes.count, Set(edges.map(\.id)).count == edges.count,
+              nodes.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && $0.title.count <= 100 && $0.service.count <= 100 && $0.detail.count <= 1000 && $0.x.isFinite && $0.y.isFinite && (0...2000).contains($0.x) && (0...1400).contains($0.y) }),
+              edges.allSatisfy({ ids.contains($0.source) && ids.contains($0.target) && $0.source != $0.target && $0.label.count <= 160 }) else { throw CoreError.invalidDiagram }
+        return self
+    }
+    public mutating func removeNode(_ id: String) {
+        nodes.removeAll { $0.id == id }; edges.removeAll { $0.source == id || $0.target == id }
+    }
+    public static let example = Architecture(title: "File upload & retrieval", nodes: [
+        .init(id: "client", title: "Client", service: "Web / mobile", detail: "Requests a signed upload URL", x: 70, y: 245),
+        .init(id: "api", title: "Upload API", service: "API Gateway", detail: "Authenticates requests", x: 350, y: 120),
+        .init(id: "compute", title: "Application", service: "EC2", detail: "Validate files and save metadata", x: 640, y: 120),
+        .init(id: "storage", title: "Object storage", service: "S3", detail: "Uploaded files", x: 940, y: 120),
+        .init(id: "db", title: "Metadata", service: "PostgreSQL", detail: "File owner, key, size, status", x: 640, y: 400),
+        .init(id: "cdn", title: "Delivery", service: "CloudFront", detail: "Cache downloads", x: 350, y: 400)
+    ], edges: [
+        .init(source: "client", target: "api", label: "Upload request"),
+        .init(source: "api", target: "compute", label: "Validate"),
+        .init(source: "compute", target: "storage", label: "Signed upload"),
+        .init(source: "compute", target: "db", label: "Save metadata"),
+        .init(source: "storage", target: "cdn", label: "Origin"),
+        .init(source: "cdn", target: "client", label: "Download")
+    ])
+}
+public enum CoreError: LocalizedError {
+    case invalidDiagram, invalidResponse, invalidEndpoint, missingConnection, provider(Int), emptyProject
+    public var errorDescription: String? {
+        switch self {
+        case .invalidDiagram: "The model returned an invalid diagram. Your current canvas was kept."
+        case .invalidResponse: "The model did not return the expected response. Try another model or retry."
+        case .invalidEndpoint: "Use an HTTPS chat-completions endpoint (HTTP is allowed only for localhost)."
+        case .missingConnection: "Add your cloud connection in Settings first."
+        case .provider(let status): "Cloud request failed (HTTP \(status)). Check your credentials, model, and quota."
+        case .emptyProject: "No supported source files were found in this folder."
+        }
+    }
+}
+public struct ChatTurn: Codable, Identifiable, Sendable {
+    public var id = UUID()
+    public var role: String
+    public var text: String
+    public var diagram: Architecture?
+    public var previewPNG: String?
+    public var attachments: [AttachmentLabel]?
+    public init(role: String, text: String, diagram: Architecture? = nil) { self.role = role; self.text = text; self.diagram = diagram }
+}
+public struct ModelReply: Codable, Sendable {
+    public var text: String
+    public var diagram: Architecture?
+    public static func decode(_ content: String) throws -> ModelReply {
+        var clean = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.hasPrefix("```") {
+            let lines = clean.components(separatedBy: "\n")
+            clean = lines.dropFirst().dropLast().joined(separator: "\n")
+        }
+        guard let data = clean.data(using: .utf8), data.count < 500_000,
+              let reply = try? JSONDecoder().decode(ModelReply.self, from: data), !reply.text.isEmpty else { throw CoreError.invalidResponse }
+        if let diagram = reply.diagram { _ = try diagram.validated() }
+        return reply
+    }
+}
