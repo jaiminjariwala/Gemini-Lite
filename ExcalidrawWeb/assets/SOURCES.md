@@ -1,20 +1,10 @@
 # Service icons
 
-AWS service icons from awslabs/aws-icons-for-plantuml, commit e26e2c05daf8b6bc4c764669fc2be04c314ccb8c. These are derived from AWS Architecture Icons.
+AWS: official Architecture Icons, July 31, 2026 release, original 64-viewBox SVGs.
+https://aws.amazon.com/architecture/icons/
+Archive: https://d1.awsstatic.com/onedam/marketing-channels/website/public/shared/architecture-icon-release/Icon-package_07312026.5846e92413caa21490223536cc97f1269e44fa92.zip
 
-- s3: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/Storage/SimpleStorageService.png
-- lambda: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/Compute/Lambda.png
-- ec2: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/Compute/EC2.png
-- apigateway: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/NetworkingContentDelivery/APIGateway.png
-- cloudfront: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/NetworkingContentDelivery/CloudFront.png
-- dynamodb: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/Database/DynamoDB.png
-- rds: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/Database/RDS.png
-- redis: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/Database/ElastiCache.png
-- sqs: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/ApplicationIntegration/SimpleQueueService.png
-- kinesis: https://github.com/awslabs/aws-icons-for-plantuml/blob/e26e2c05daf8b6bc4c764669fc2be04c314ccb8c/dist/Analytics/Kinesis.png
-
-AWS marks belong to Amazon Web Services.
-
-Google Cloud core product icons: https://cloud.google.com/icons
+Google Cloud: original color SVGs from https://cloud.google.com/icons
 Archive: https://services.google.com/fh/files/misc/core-products-icons.zip
-Selected original PNGs for Cloud Storage, Cloud Run, Cloud SQL, Compute Engine, and BigQuery. Google Cloud marks belong to Google LLC.
+
+SVG path geometry is unchanged. Embedded copies declare a 1024-pixel intrinsic size so browser canvas image caches also retain sharp edges at Retina scale and when zoomed. AWS and Google Cloud marks belong to their respective owners.
