@@ -31,7 +31,7 @@ function port(n,side,slot=0,count=1){
  const offset=slot?Math.ceil(slot/2)*28*(slot%2?1:-1):0;
  const x=n.x+n.width/2+((side==='N'||side==='S')?offset:0),y=n.y+n.height/2+((side==='E'||side==='W')?offset:0);
  const p=side==='E'?{x:n.x+n.width,y}:side==='W'?{x:n.x,y}:side==='N'?{x,y:n.y}:{x,y:n.y+n.height};
- return {p,escape:{x:p.x+(side==='E'?52:side==='W'?-52:0),y:p.y+(side==='S'?52:side==='N'?-52:0)}};
+ return {p,escape:{x:p.x+(side==='E'?64:side==='W'?-64:0),y:p.y+(side==='S'?64:side==='N'?-64:0)}};
 }
 export function foldedCandidates(graph,sizeFor,captionFor,headerHeight){
  if(graph.groups?.length||graph.nodes.length<4||graph.nodes.length>24)return [];

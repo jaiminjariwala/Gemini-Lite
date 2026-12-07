@@ -42,8 +42,10 @@ test('whiteboard presentation matches the reference vocabulary',async()=>{
  assert.equal(elements.find(e=>e.id==='gemini-task').strokeStyle,'dashed');
  assert.ok(elements.find(e=>e.id==='gemini-constraints-text').text.includes('MVP web app'));
  assert.equal(elements.find(e=>e.id==='gemini-note-0').backgroundColor,'#f8c2d5');
- for(const edge of elements.filter(e=>e.type==='arrow'))for(let i=1;i<edge.points.length;i++){
-  const a=edge.points[i-1],b=edge.points[i];assert.ok(Math.abs(a[0]-b[0])<0.1||Math.abs(a[1]-b[1])<0.1);
+ // The router supplies orthogonal segments; rendering fillets their corners.
+ const layout=await layoutGraph(annotated);
+ for(const edge of layout.edges)for(let i=1;i<edge.route.points.length;i++){
+  const a=edge.route.points[i-1],b=edge.route.points[i];assert.ok(Math.abs(a.x-b.x)<0.1||Math.abs(a.y-b.y)<0.1);
  }
 });
 
@@ -116,3 +118,12 @@ test('converging arrows have separated tips and a readable final approach',async
  assert.ok(Math.hypot(tips[0].x-tips[1].x,tips[0].y-tips[1].y)>=24);
  for(const e of incoming){const a=e.points.at(-2),b=e.points.at(-1);assert.ok(Math.hypot(b[0]-a[0],b[1]-a[1])>=50);}
 });
+
+ test('rounded corners remain inside their route and never interpolate through the square vertex',async()=>{
+ const points=roundedWaypoints([{x:0,y:0},{x:140,y:0},{x:140,y:100},{x:220,y:100}]);
+ assert.ok(!points.some(p=>p.x===140&&p.y===0));
+ for(const p of points)assert.ok(p.x>=0&&p.x<=220&&p.y>=0&&p.y<=100);
+ assert.deepEqual(roundedWaypoints([{x:0,y:0},{x:40,y:0},{x:100,y:0}]),[{x:0,y:0},{x:100,y:0}]);
+ const scene=await skeletonForGraph({title:'Elbow',nodes:[{id:'a',title:'A',service:'Client'},{id:'b',title:'B',service:'Server'}],edges:[{id:'ab',source:'a',target:'b'}]});
+ const arrow=scene.find(e=>e.id==='ab');assert.equal(arrow.roundness,null);assert.equal(arrow.roughness,0);
+ });

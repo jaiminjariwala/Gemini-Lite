@@ -73,20 +73,37 @@ function headerHeight(graph) {
 }
 export async function layoutGraph(graph) { return compoundLayout(graph,nodeSize,captionFor,headerHeight(graph)); }
 export function roundedWaypoints(points){
- if(points.length<3)return points;
- const out=[points[0]];
- for(let i=1;i<points.length-1;i++){
-  const a=points[i-1],p=points[i],b=points[i+1],before=Math.hypot(p.x-a.x,p.y-a.y),after=Math.hypot(b.x-p.x,b.y-p.y),r=Math.min(12,before/5,after/5);
-  for(const distance of [r*2,r])out.push({x:p.x+(a.x-p.x)*distance/before,y:p.y+(a.y-p.y)*distance/before});
-  out.push(p);
-  for(const distance of [r,r*2]){
-   // Excalidraw sizes an arrowhead from the final segment. Keep a long,
-   // clean approach instead of shrinking the tip to a tiny smoothing step.
-   if(i===points.length-2&&after-distance<50)continue;
-   out.push({x:p.x+(b.x-p.x)*distance/after,y:p.y+(b.y-p.y)*distance/after});
+ // Fillet the routed polyline explicitly. Curve interpolation through square
+ // corners overshoots their tangents, producing hooks and tiny reverse bends.
+ const clean=[];
+ for(const p of points){
+  if(clean.length&&Math.hypot(p.x-clean.at(-1).x,p.y-clean.at(-1).y)<.001)continue;
+  while(clean.length>1){
+   const a=clean.at(-2),b=clean.at(-1);
+   if(Math.abs((b.x-a.x)*(p.y-b.y)-(b.y-a.y)*(p.x-b.x))>.001 || (b.x-a.x)*(p.x-b.x)+(b.y-a.y)*(p.y-b.y)<0)break;
+   clean.pop();
+  }
+  clean.push(p);
+ }
+ if(clean.length<3)return clean;
+ const out=[clean[0]];
+ for(let i=1;i<clean.length-1;i++){
+  const a=clean[i-1],p=clean[i],b=clean[i+1];
+  const before=Math.hypot(p.x-a.x,p.y-a.y),after=Math.hypot(b.x-p.x,b.y-p.y);
+  // Reserve a full arrowhead-length approach to the destination.
+  const r=Math.max(0,Math.min(14,before/2,after/2,i===clean.length-2?after-50:Infinity));
+  if(r<.01){out.push(p);continue;}
+  const entry={x:p.x+(a.x-p.x)*r/before,y:p.y+(a.y-p.y)*r/before};
+  const exit={x:p.x+(b.x-p.x)*r/after,y:p.y+(b.y-p.y)*r/after};
+  out.push(entry);
+  // Dense quadratic samples have subpixel error at normal canvas zoom and
+  // remain ordinary editable Excalidraw arrow points with live bindings.
+  for(let step=1;step<=12;step++){
+   const t=step/12,u=1-t;
+   out.push({x:u*u*entry.x+2*u*t*p.x+t*t*exit.x,y:u*u*entry.y+2*u*t*p.y+t*t*exit.y});
   }
  }
- out.push(points.at(-1));return out;
+ out.push(clean.at(-1));return out;
 }
 export async function skeletonForGraph(graph) {
   if (!graph?.nodes?.length) return [];
@@ -102,7 +119,7 @@ export async function skeletonForGraph(graph) {
     if (!edge.route) continue;
     const route = edge.route,points=roundedWaypoints(route.points),first=points[0],last=points.at(-1);
     result.push({...common,id:edge.id,type:'arrow',x:first.x,y:first.y,width:last.x-first.x,height:last.y-first.y,
-      points:points.map(p=>[p.x-first.x,p.y-first.y]),endArrowhead:'arrow',roundness:points.length>2?{type:2}:null,
+      points:points.map(p=>[p.x-first.x,p.y-first.y]),endArrowhead:'arrow',roundness:null,roughness:0,
       start:{id:edge.source},end:{id:edge.target},customData:{codexEdgeID:edge.id}});
     if (edge.label) {
       const label=wrap(edge.label,22,2),box=route.label;

@@ -21,7 +21,7 @@ async function preview(elements, files = {}) {
   return await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
 }
 function sceneJSON() {
-  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:8, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
+  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:9, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
 }
 async function publish(includePreview = false) {
   if (!api || loading || mode !== 'editor') return null;
