@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Excalidraw, convertToExcalidrawElements, exportToBlob, restoreElements, CaptureUpdateAction, sceneCoordsToViewportCoords } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
@@ -72,8 +72,9 @@ function showServiceDetails(elements, state, force = false) {
   if (dismissedDetail === service.codexNodeID && !force) return;
   dismissedDetail = null;
   const anchor = sceneCoordsToViewportCoords(service.anchor,state);
-  const position = placeServicePopover(anchor,{width:window.innerWidth,height:window.innerHeight});
-  const next = {...service,...position};
+  const measuredHeight = selectedDetail?.codexNodeID === service.codexNodeID ? document.querySelector('.service-detail')?.getBoundingClientRect().height : undefined;
+  const position = placeServicePopover(anchor,{width:window.innerWidth,height:window.innerHeight},measuredHeight);
+  const next = {...service,...position,viewportAnchor:anchor};
   if (!selectedDetail || selectedDetail.codexNodeID!==next.codexNodeID || Math.abs(selectedDetail.left-next.left)>0.5 || Math.abs(selectedDetail.top-next.top)>0.5 || selectedDetail.responsibilities!==next.responsibilities) {
     selectedDetail=next;updateDetail?.(next);
   }
@@ -81,6 +82,15 @@ function showServiceDetails(elements, state, force = false) {
 function App() {
   const [editor, setEditor] = useState(null);
   const [detail, setDetail] = useState(null); updateDetail = setDetail;
+  useLayoutEffect(()=>{
+    if(!detail)return;
+    const element=document.querySelector('.service-detail'); if(!element)return;
+    const height=element.getBoundingClientRect().height;
+    const position=placeServicePopover(detail.viewportAnchor,{width:window.innerWidth,height:window.innerHeight},height);
+    if(Math.abs(detail.top-position.top)>0.5){
+      const next={...detail,...position};selectedDetail=next;setDetail(next);
+    }
+  },[detail]);
   const closeDetail = () => { detailRevision++; dismissedDetail = selectedDetail?.codexNodeID; selectedDetail=null;setDetail(null); };
   useEffect(()=>{
     const close = event => { if(event.key==='Escape' && selectedDetail) { event.stopImmediatePropagation(); closeDetail(); } };

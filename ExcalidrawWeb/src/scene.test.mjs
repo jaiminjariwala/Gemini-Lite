@@ -10,7 +10,7 @@ test('layout separates cards even when every model coordinate overlaps',()=>{
  const layout=layoutGraph(graph);
  for(let i=0;i<layout.nodes.length;i++)for(let j=i+1;j<layout.nodes.length;j++){
   const a=layout.nodes[i],b=layout.nodes[j];
-  assert.ok(a.x+270<=b.x || b.x+270<=a.x || a.y+168<=b.y || b.y+168<=a.y,`${a.id} overlaps ${b.id}`);
+  assert.ok(a.x+a.width<=b.x || b.x+b.width<=a.x || a.y+a.height<=b.y || b.y+b.height<=a.y,`${a.id} overlaps ${b.id}`);
  }
  for(const e of layout.edges){assert.ok(e.route.points.length>=2);assert.ok(e.route.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));}
 });
@@ -34,12 +34,25 @@ test('whiteboard presentation matches the reference vocabulary',()=>{
  const annotated={...graph,constraints:['MVP web app'],notes:[{nodeID:'api',text:'What validates the request?'}]};
  const elements=skeletonForGraph(annotated);
  assert.equal(elements.find(e=>e.id==='client').type,'ellipse');
- assert.equal(elements.find(e=>e.id==='storage').backgroundColor,'#a5d8ff');
- assert.equal(elements.find(e=>e.id==='storage').label.fontFamily,1);
+ assert.equal(elements.find(e=>e.id==='storage').backgroundColor,'transparent');
+ assert.equal(elements.find(e=>e.id==='storage').strokeColor,'transparent');
+ assert.equal(elements.find(e=>e.id==='catalog').backgroundColor,'#a5d8ff');
+ assert.ok(!elements.some(e=>e.id.endsWith('-label-bg')));
+ assert.equal(elements.find(e=>e.id==='catalog').label.fontFamily,1);
  assert.equal(elements.find(e=>e.id==='gemini-task').strokeStyle,'dashed');
  assert.ok(elements.find(e=>e.id==='gemini-constraints-text').text.includes('MVP web app'));
  assert.equal(elements.find(e=>e.id==='gemini-note-0').backgroundColor,'#f8c2d5');
  for(const edge of elements.filter(e=>e.type==='arrow'))for(let i=1;i<edge.points.length;i++){
   const a=edge.points[i-1],b=edge.points[i];assert.ok(Math.abs(a[0]-b[0])<0.1||Math.abs(a[1]-b[1])<0.1);
  }
+});
+
+test('cloud nodes use their actual vendor icons without blue containers',()=>{
+ const g={title:'GCP',nodes:[{id:'gcs',title:'Files',service:'Google Cloud Storage',x:0,y:0}],edges:[]};
+ const scene=skeletonForGraph(g);
+ assert.equal(serviceFor(g.nodes[0]).key,'gcp-storage');
+ assert.equal(scene.find(e=>e.id==='gcs').strokeColor,'transparent');
+ assert.equal(scene.find(e=>e.id==='gcs-icon').width,scene.find(e=>e.id==='gcs').width);
+ assert.equal(serviceFor({title:'API',service:'API Gateway'}).cloud,undefined);
+ assert.equal(serviceFor({title:'API',service:'AWS API Gateway'}).cloud,true);
 });

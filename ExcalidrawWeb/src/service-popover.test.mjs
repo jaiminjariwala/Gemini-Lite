@@ -20,3 +20,8 @@ test('clicking a service icon anchors its explanation to the whole block',()=>{
  assert.equal(detail.responsibilities,data.responsibilities);
  assert.equal(selectedService(elements,{}),null);
 });
+
+test('short explanations stay near their anchor instead of reserving ten lines',()=>{
+ assert.deepEqual(placeServicePopover({x:200,y:450},{width:1000,height:750},100),{left:212,top:462});
+ assert.equal(placeServicePopover({x:200,y:700},{width:1000,height:750},100).top,592);
+});

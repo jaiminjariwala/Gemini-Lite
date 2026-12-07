@@ -1,6 +1,6 @@
-export function placeServicePopover(anchor, viewport) {
+export function placeServicePopover(anchor, viewport, contentHeight = 292) {
   const width = Math.min(304, Math.max(160, viewport.width - 24));
-  const height = Math.min(292, Math.max(120, viewport.height - 80));
+  const height = Math.min(contentHeight, Math.max(120, viewport.height - 80));
   return {
     left: Math.max(12, Math.min(anchor.x + 12, viewport.width - width - 12)),
     top: Math.max(12, Math.min(anchor.y + 12, viewport.height - height - 58))
