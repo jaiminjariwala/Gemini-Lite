@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Excalidraw, convertToExcalidrawElements, exportToBlob, restoreElements, CaptureUpdateAction } from '@excalidraw/excalidraw';
+import { Excalidraw, convertToExcalidrawElements, exportToBlob, restoreElements, CaptureUpdateAction, sceneCoordsToViewportCoords } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import './style.css';
 import { skeletonForGraph, safeAppState, filesForGraph } from './scene.mjs';
+import { placeServicePopover, selectedService } from './service-popover.mjs';
 
-let api, loading = true, timer, png = null, revision = 0, lastNotify = 0, mode = 'editor', selectedDetail = null, updateDetail;
+let api, loading = true, timer, png = null, revision = 0, lastNotify = 0, mode = 'editor', selectedDetail = null, updateDetail, dismissedDetail = null, detailRevision = 0;
 const post = payload => window.webkit?.messageHandlers?.nativeCanvas?.postMessage(payload);
 window.addEventListener('error', e => post({type:'error', message: e.message}));
 window.addEventListener('unhandledrejection', e => post({type:'error', message: String(e.reason?.message || e.reason)}));
@@ -32,7 +33,7 @@ window.nativeCanvas = {
     const saved = payload.scene ? JSON.parse(payload.scene) : null;
     const files = saved?.files || filesForGraph(payload.graph);
     let elements = saved ? restoreElements(saved.elements, null) : toElements(payload.graph);
-    selectedDetail = null; updateDetail?.(null);
+    selectedDetail = null; dismissedDetail = null; updateDetail?.(null);
     // Export loads the scene fonts before dimensions and the editor cache are built.
     png = await preview(elements, files);
     elements = restoreElements(elements, null, {refreshDimensions:true, repairBindings:true});
@@ -65,21 +66,40 @@ window.nativeCanvas = {
   // Used by the integration tests to inspect the same API the native bridge uses.
   elements() { return api?.getSceneElements(); }
 };
+function showServiceDetails(elements, state, force = false) {
+  const service = selectedService(elements,state.selectedElementIds);
+  if (!service) { dismissedDetail = null; if(selectedDetail) { selectedDetail=null;updateDetail?.(null); } return; }
+  if (dismissedDetail === service.codexNodeID && !force) return;
+  dismissedDetail = null;
+  const anchor = sceneCoordsToViewportCoords(service.anchor,state);
+  const position = placeServicePopover(anchor,{width:window.innerWidth,height:window.innerHeight});
+  const next = {...service,...position};
+  if (!selectedDetail || selectedDetail.codexNodeID!==next.codexNodeID || Math.abs(selectedDetail.left-next.left)>0.5 || Math.abs(selectedDetail.top-next.top)>0.5 || selectedDetail.responsibilities!==next.responsibilities) {
+    selectedDetail=next;updateDetail?.(next);
+  }
+}
 function App() {
   const [editor, setEditor] = useState(null);
   const [detail, setDetail] = useState(null); updateDetail = setDetail;
+  const closeDetail = () => { detailRevision++; dismissedDetail = selectedDetail?.codexNodeID; selectedDetail=null;setDetail(null); };
+  useEffect(()=>{
+    const close = event => { if(event.key==='Escape' && selectedDetail) { event.stopImmediatePropagation(); closeDetail(); } };
+    window.addEventListener('keydown',close,true);return()=>window.removeEventListener('keydown',close,true);
+  },[]);
   return <><Excalidraw
     excalidrawAPI={value => { if (api === value) return; api = value; setEditor(value); post({type:'ready'}); }}
     onChange={(elements, state) => {
-      const selected = elements.find(e => state.selectedElementIds?.[e.id] && e.customData?.codexNodeID);
-      const next = selected?.customData || null;
-      if (selectedDetail?.codexNodeID !== next?.codexNodeID) { selectedDetail = next; setDetail(next); }
+      if (!loading && mode === 'editor') showServiceDetails(elements,state);
       if (!api || loading || mode !== 'editor') return;
       if (performance.now() - lastNotify > 100) { lastNotify = performance.now(); void publish(false); }
       clearTimeout(timer); timer = setTimeout(() => void publish(true).catch(e => post({type:'error',message:e.message})), 700);
     }}
+    onPointerUp={()=>{const current=detailRevision;requestAnimationFrame(()=>{if(current===detailRevision && api && !loading && mode==='editor')showServiceDetails(api.getSceneElements(),api.getAppState(),true);});}}
     UIOptions={{canvasActions:{loadScene:false, saveToActiveFile:false, export:false, saveAsImage:true, toggleTheme:false}}}
     initialData={{appState:{viewBackgroundColor:'#ffffff',currentItemFontFamily:1,currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'#a5d8ff',currentItemFillStyle:'solid',currentItemRoughness:0.65}}}
-  />{mode === 'editor' && detail && <aside className="service-detail"><strong>{detail.title || detail.service}</strong><span>{detail.service}</span><p>{detail.responsibilities || 'Ask Gemini to explain this component or explore its internals.'}</p></aside>}</>;
+  />{mode === 'editor' && detail && <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>
+    <header><div><strong>{detail.title || detail.service}</strong><span>{detail.service}</span></div><button type="button" aria-label="Close service explanation" onClick={closeDetail}>×</button></header>
+    <div className="service-detail-scroll" tabIndex={0}><p>{detail.responsibilities || 'No explanation was included with this diagram. Ask Gemini why this service is needed.'}</p></div>
+  </aside>}</>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
