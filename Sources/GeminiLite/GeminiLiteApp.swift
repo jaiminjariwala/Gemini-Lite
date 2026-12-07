@@ -135,14 +135,14 @@ struct WorkspaceView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) { GeminiMark().frame(width: 21, height: 21); Text("Gemini Lite").font(.ui(size: 15, weight: .medium)) }.frame(height: 46).padding(.horizontal, 20)
             Button { store.newChat() } label: {
-                HStack(spacing: 9) { Image(systemName: "bubble.left").font(.system(size: 13)); Text("New chat").font(.ui(size: 13)); Spacer(minLength: 0) }
+                HStack(spacing: 9) { NewChatIcon().frame(width: 17, height: 17); Text("New chat").font(.ui(size: 13)); Spacer(minLength: 0) }
                     .padding(.horizontal, 12).frame(height: 36)
                     .background(RoundedRectangle(cornerRadius: 11).fill(.white.opacity(darkMode ? 0.10 : 0.24)).overlay(RoundedRectangle(cornerRadius: 11).stroke(.white.opacity(darkMode ? 0.20 : 0.65), lineWidth: 0.7)))
             }.buttonStyle(.plain).disabled(store.isSending).padding(.horizontal, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(store.chatHistory) { chat in
-                        Button { store.openChat(chat) } label: { HStack(spacing: 9) { Image(systemName: "bubble.left").font(.system(size: 13)); Text(chat.title).font(.ui(size: 13)).lineLimit(1); Spacer(minLength: 0) }.padding(.horizontal, 12).frame(height: 36).background { if chat.id == store.activeID { RoundedRectangle(cornerRadius: 11).fill(.white.opacity(darkMode ? 0.10 : 0.24)).overlay(RoundedRectangle(cornerRadius: 11).stroke(.white.opacity(darkMode ? 0.20 : 0.65), lineWidth: 0.7)).shadow(color: .black.opacity(0.025), radius: 5, y: 2) } } }.buttonStyle(.plain).disabled(store.isSending)
+                        Button { store.openChat(chat) } label: { HStack(spacing: 9) { Text(chat.title).font(.ui(size: 13)).lineLimit(1); Spacer(minLength: 0) }.padding(.horizontal, 12).frame(height: 36).background { if chat.id == store.activeID { RoundedRectangle(cornerRadius: 11).fill(.white.opacity(darkMode ? 0.10 : 0.24)).overlay(RoundedRectangle(cornerRadius: 11).stroke(.white.opacity(darkMode ? 0.20 : 0.65), lineWidth: 0.7)).shadow(color: .black.opacity(0.025), radius: 5, y: 2) } } }.buttonStyle(.plain).disabled(store.isSending)
                             .contextMenu { Button("Delete chat", role: .destructive) { store.deleteChat(chat.id) } }
                     }
                 }.padding(.horizontal, 8).padding(.top, 18)
@@ -327,5 +327,26 @@ struct DiagramProposal: View {
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Design.border))
         .accessibilityLabel("Open architecture canvas: \(diagram.title)")
         .help("Open editable canvas")
+    }
+}
+
+private struct NewChatIcon: View {
+    var body: some View {
+        GeometryReader { geometry in
+            Path { path in
+                path.move(to: CGPoint(x: 9, y: 4))
+                path.addCurve(to: CGPoint(x: 3, y: 19), control1: CGPoint(x: -1, y: 5), control2: CGPoint(x: -1, y: 16))
+                path.addCurve(to: CGPoint(x: 21, y: 13), control1: CGPoint(x: 8, y: 25), control2: CGPoint(x: 20, y: 23))
+                path.move(to: CGPoint(x: 9, y: 14))
+                path.addLine(to: CGPoint(x: 10.5, y: 9.5))
+                path.addLine(to: CGPoint(x: 18, y: 2))
+                path.addCurve(to: CGPoint(x: 21, y: 5), control1: CGPoint(x: 20.5, y: -0.5), control2: CGPoint(x: 23.5, y: 2.5))
+                path.addLine(to: CGPoint(x: 13.5, y: 12.5))
+                path.addLine(to: CGPoint(x: 9, y: 14))
+            }
+            .applying(CGAffineTransform(scaleX: geometry.size.width / 24, y: geometry.size.height / 24))
+            .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+        }
+        .accessibilityHidden(true)
     }
 }
