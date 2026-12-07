@@ -63,6 +63,7 @@ enum Credentials {
     @Published var showSettings = false
     @Published var showProject = false
     @Published var pane: String = "Architecture"
+    @Published var workspaceVisible = false
     private var requestTask: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
     private var didRestoreLaunchDraft = false
@@ -122,6 +123,7 @@ enum Credentials {
     }
     func newChat() {
         guard !isSending else { return }
+        workspaceVisible = false
         if activeID != nil, turns.isEmpty, draft.isEmpty, project == nil, attachments.isEmpty, graph.nodes.isEmpty { return }
         if activeID != nil { persist() }
         let chat = Conversation(); conversations.insert(chat, at: 0); activeID = chat.id; turns = []; graph = Architecture(); resetContext(); persist()
@@ -138,13 +140,13 @@ enum Credentials {
         }
         persist()
     }
-    private func resetContext() { pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
+    private func resetContext() { workspaceVisible = false; pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
     func apply(_ proposal: Architecture) {
         do { _ = try proposal.validated(); graph = proposal; canvasScene = nil; canvasRevision += 1; activeProposalID = nil; pane = "Architecture"; scheduleSave() } catch { self.error = error.localizedDescription }
     }
     func openDiagram(_ diagram: Architecture, proposalID: UUID) {
         if activeProposalID != proposalID { apply(diagram); activeProposalID = proposalID }
-        pane = "Architecture"; scheduleSave()
+        pane = "Architecture"; workspaceVisible = true; scheduleSave()
     }
     func cacheThumbnail(_ png: String, turnID: UUID) {
         guard png.hasPrefix("data:image/png;base64,"), png.utf8.count < 3_000_000,
@@ -176,6 +178,7 @@ enum Credentials {
                 guard activeID == chatID else { return }
                 project = snapshot; selectedFiles = Set(snapshot.files.map(\.path)); selectedFile = snapshot.files.first?.path; showProject = showReview; projectAttachedToComposer = attachToComposer
                 if !showReview { pane = "Files" }
+                if !attachToComposer { workspaceVisible = true }
             } catch { self.error = error.localizedDescription }
         }
     }
@@ -258,7 +261,11 @@ enum Credentials {
                 }
                 try Task.checkCancellation()
                 turns.append(assistant)
-                // Proposals stay in the chat until explicitly applied; never overwrite edits made while waiting.
+                // Open a first architecture response automatically, but preserve an existing edited canvas.
+                if let diagram = assistant.diagram {
+                    if graph.nodes.isEmpty && canvasScene == nil { openDiagram(diagram, proposalID: assistant.id) }
+                    else { pane = "Architecture"; workspaceVisible = true }
+                }
             } catch is CancellationError {
                 draft = text; attachments = sentAttachments
                 if turns.last?.id == userTurn.id { turns.removeLast() }

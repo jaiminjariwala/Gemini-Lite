@@ -29,7 +29,6 @@ struct WorkspaceView: View {
     @EnvironmentObject var store: WorkspaceStore
     @EnvironmentObject var account: NativeAccountStore
     @State private var sidebarVisible = true
-    @State private var workspaceVisible = true
     @State private var dictationOriginal = ""
     private let darkMode = false
     @StateObject private var speech = SpeechInput()
@@ -44,7 +43,7 @@ struct WorkspaceView: View {
     var body: some View {
         GeometryReader { geometry in
             let navWidth: CGFloat = sidebarVisible ? min(max(180, savedSidebarWidth), min(420, geometry.size.width - 620)) : 0
-            let projectWidth: CGFloat = workspaceVisible ? min(max(300, savedWorkspaceWidth), geometry.size.width - navWidth - 320) : 0
+            let projectWidth: CGFloat = store.workspaceVisible ? min(max(300, savedWorkspaceWidth), geometry.size.width - navWidth - 320) : 0
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     HStack(spacing: 0) {
@@ -53,7 +52,7 @@ struct WorkspaceView: View {
                         Spacer()
                     }.frame(width: sidebarVisible ? navWidth : 115)
                     Spacer(minLength: 0)
-                    if workspaceVisible {
+                    if store.workspaceVisible {
                         ThinDivider(vertical: true)
                         HStack(spacing: 4) {
                             ForEach(["Architecture", "Files"], id: \.self) { pane in
@@ -64,16 +63,16 @@ struct WorkspaceView: View {
                                 }.buttonStyle(.plain)
                             }
                             Spacer(minLength: 0)
-                            ChromeButton(symbol: "sidebar.right", help: "Hide workspace", active: true) { workspaceVisible = false }
+                            ChromeButton(symbol: "sidebar.right", help: "Hide workspace", active: true) { store.workspaceVisible = false }
                         }.padding(.horizontal, 5).frame(width: projectWidth - 0.25)
                     } else {
-                        ChromeButton(symbol: "sidebar.right", help: "Show workspace") { workspaceVisible = true }
+                        ChromeButton(symbol: "sidebar.right", help: "Show workspace") { store.workspaceVisible = true }
                     }
                 }.frame(height: 38)
                 HStack(spacing: 0) {
                     if sidebarVisible { sidebar.frame(width: navWidth) }
                     chat.frame(maxWidth: 560).frame(maxWidth: .infinity)
-                    if workspaceVisible {
+                    if store.workspaceVisible {
                         ThinDivider(vertical: true)
                         Group { if store.pane == "Architecture" { ExcalidrawPanel(theme: darkMode ? "dark" : "light") } else { fileWorkspace } }.frame(width: projectWidth - 0.25)
                     }
@@ -111,15 +110,15 @@ struct WorkspaceView: View {
                     savedWorkspaceWidth = max(300, min(geometry.size.width - navWidth - 320, width))
                 } onEnd: {
                     if let pending = pendingWorkspaceWidth, pending < 200 {
-                        workspaceVisible = false
+                        store.workspaceVisible = false
                         if let width = workspaceDragWidth { savedWorkspaceWidth = width }
                     }
                     workspaceDragWidth = nil; pendingWorkspaceWidth = nil
                 }
                 .frame(width: 10, height: geometry.size.height - 38)
                 .offset(x: geometry.size.width - projectWidth - 5, y: 38)
-                .opacity(workspaceVisible || workspaceDragWidth != nil ? 1 : 0)
-                .allowsHitTesting(workspaceVisible || workspaceDragWidth != nil)
+                .opacity(store.workspaceVisible || workspaceDragWidth != nil ? 1 : 0)
+                .allowsHitTesting(store.workspaceVisible || workspaceDragWidth != nil)
             }
         }
         .task { await Task.yield(); store.restoreLaunchDraft() }
@@ -180,7 +179,7 @@ struct WorkspaceView: View {
                                     if let diagram = turn.diagram {
                                         DiagramProposal(diagram: diagram, useCachedPreview: turn.previewStyleVersion == 7 || (store.activeProposalID == turn.id && store.canvasScene?.previewStyleVersion == 7), png: store.activeProposalID == turn.id && store.canvasScene?.previewStyleVersion == 7 ? (store.canvasScene?.previewPNG ?? turn.previewPNG) : turn.previewPNG, onThumbnail: { store.cacheThumbnail($0, turnID: turn.id) }) {
                                             store.openDiagram(diagram, proposalID: turn.id)
-                                            workspaceVisible = true
+                                            store.workspaceVisible = true
                                         }
                                     }
                                 }
@@ -197,7 +196,7 @@ struct WorkspaceView: View {
                         if store.projectAttachedToComposer, let project = store.project {
                             HStack(spacing: 8) {
                                 Image(nsImage: NSWorkspace.shared.icon(for: .folder)).resizable().scaledToFit().frame(width: 25, height: 25)
-                                Button { store.pane = "Files"; workspaceVisible = true } label: {
+                                Button { store.pane = "Files"; store.workspaceVisible = true } label: {
                                     Text(project.name).font(.ui(size: 12)).lineLimit(1).truncationMode(.middle).frame(width: 106, alignment: .leading)
                                 }.buttonStyle(.plain).help(project.name)
                                 Button { store.project = nil; store.projectAttachedToComposer = false; store.selectedFiles = []; store.selectedFile = nil } label: {
