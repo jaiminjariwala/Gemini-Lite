@@ -59,6 +59,7 @@ enum Credentials {
     @Published var isImporting = false
     @Published var isReadingAttachments = false
     private var attachmentQueue: [(UUID?, URL)] = []
+    private var pendingConnectionSend: (chatID: UUID?, draft: String, files: [String])?
     @Published var showSettings = false
     @Published var showProject = false
     @Published var pane: String = "Architecture"
@@ -137,7 +138,7 @@ enum Credentials {
         }
         persist()
     }
-    private func resetContext() { canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
+    private func resetContext() { pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
     func apply(_ proposal: Architecture) {
         do { _ = try proposal.validated(); graph = proposal; canvasScene = nil; canvasRevision += 1; activeProposalID = nil; pane = "Architecture"; scheduleSave() } catch { self.error = error.localizedDescription }
     }
@@ -208,11 +209,28 @@ enum Credentials {
         }
     }
     func removeAttachment(_ id: String) { attachments.removeAll { $0.id == id } }
+    func cancelPendingConnectionSend() { pendingConnectionSend = nil }
+    func resumePendingConnectionSend() {
+        let pending = pendingConnectionSend
+        pendingConnectionSend = nil
+        guard let pending, !sessionToken.isEmpty else { return }
+        Task { @MainActor in
+            await Task.yield()
+            guard activeID == pending.chatID, draft == pending.draft,
+                  attachments.map(\.id) == pending.files, !isSending else { return }
+            send()
+        }
+    }
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (!text.isEmpty || !attachments.isEmpty), !isSending, !isReadingAttachments else { return }
         let token = sessionToken
-        guard !token.isEmpty else { showSettings = true; return }
+        guard !token.isEmpty else {
+            pendingConnectionSend = (activeID, draft, attachments.map(\.id))
+            showSettings = true
+            return
+        }
+        pendingConnectionSend = nil
         let sentAttachments = attachments
         let prompt = text.isEmpty ? "Help me understand the attached files." : text
         var userTurn = ChatTurn(role: "user", text: prompt)

@@ -5,7 +5,14 @@ import UniformTypeIdentifiers
 @main struct GeminiLiteApp: App {
     @StateObject private var store = WorkspaceStore()
     @StateObject private var account = NativeAccountStore()
-    init() { Design.registerFonts() }
+    init() {
+        Design.registerFonts()
+        // Set the running Dock icon explicitly; Launch Services can otherwise
+        // retain a previous icon when a development build replaces the bundle.
+        if let url = Bundle.main.url(forResource: "GeminiLite", withExtension: "icns"), let icon = NSImage(contentsOf: url) {
+            NSApplication.shared.applicationIconImage = icon
+        }
+    }
     var body: some Scene {
         WindowGroup("Gemini Lite") {
             WorkspaceView().environmentObject(store).environmentObject(account).frame(minWidth: 1080, minHeight: 700)

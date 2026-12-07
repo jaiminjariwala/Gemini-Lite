@@ -33,7 +33,7 @@ struct ConnectionSheet: View {
             HStack { Link(destination: URL(string: "https://aistudio.google.com/apikey")!) {
                 HStack(spacing: 5) { Text("Get a Gemini API key"); Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .medium)) }
             }.font(.ui(size: 11)); Spacer(); Button("Cancel") { dismiss() }; Button("Save connection") { save() }.buttonStyle(QuietButtonStyle()).disabled(checking) }
-        }.padding(28).frame(width: 520).onAppear { endpoint = CloudConnection().endpoint; model = store.host == "generativelanguage.googleapis.com" && !store.connection.model.hasPrefix("managed") ? store.connection.model : CloudConnection().model; token = store.host == "generativelanguage.googleapis.com" ? store.sessionToken : "" }
+        }.padding(28).frame(width: 520).onDisappear { store.cancelPendingConnectionSend() }.onAppear { endpoint = CloudConnection().endpoint; model = store.host == "generativelanguage.googleapis.com" && !store.connection.model.hasPrefix("managed") ? store.connection.model : CloudConnection().model; token = store.host == "generativelanguage.googleapis.com" ? store.sessionToken : "" }
     }
     private func loadModels() {
         checking = true; error = nil; status = nil
@@ -74,13 +74,14 @@ struct ConnectionSheet: View {
             let url = try config.url()
             guard !config.model.isEmpty else { throw CoreError.missingConnection }
             let credential = token.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !credential.isEmpty else { throw CoreError.missingConnection }
             let host = url.host ?? ""
             checking = true
             Task {
                 defer { checking = false }
                 do {
                     try await Task.detached { try Credentials.write(credential, host: host) }.value
-                    store.connection = config; store.sessionToken = credential; store.persist(); dismiss()
+                    store.connection = config; store.sessionToken = credential; store.persist(); dismiss(); store.resumePendingConnectionSend()
                 } catch { self.error = error.localizedDescription }
             }
         } catch { self.error = error.localizedDescription }
