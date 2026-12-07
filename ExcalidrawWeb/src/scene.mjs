@@ -57,17 +57,27 @@ function headerHeight(graph) {
   const lines = (graph.constraints || []).slice(0,4).reduce((n,t)=>n+wrap(t,37,2).split('\n').length,1);
   return Math.max(180, lines * 29 + 45);
 }
-export function layoutGraph(graph) {
+function directionalLayout(graph, direction) {
   const g = new dagre.graphlib.Graph({ multigraph: true });
-  g.setGraph({ rankdir: 'LR', ranksep: 200, nodesep: 170, edgesep: 40, marginx: 55, marginy: headerHeight(graph)+115 });
+  g.setGraph({ rankdir: direction, ranksep: 125, nodesep: 120, edgesep: 40, marginx: 55, marginy: headerHeight(graph)+115 });
   g.setDefaultEdgeLabel(() => ({}));
-  for (const node of graph.nodes || []) g.setNode(node.id, nodeSize(node));
+  for (const node of graph.nodes || []) g.setNode(node.id, {...nodeSize(node),height:nodeSize(node).height+90});
   for (const edge of graph.edges || []) {
     if (!g.hasNode(edge.source) || !g.hasNode(edge.target)) continue;
     g.setEdge(edge.source, edge.target, { width: Math.min(260, Math.max(110, edge.label.length * 13)), height: 65, labelpos: 'c' }, edge.id);
   }
   dagre.layout(g);
   return { nodes: (graph.nodes || []).map(node => ({ ...node, ...nodeSize(node), x: g.node(node.id).x - g.node(node.id).width / 2, y: g.node(node.id).y - g.node(node.id).height / 2 })), edges: (graph.edges || []).map(edge => ({ ...edge, route: g.edge({v:edge.source,w:edge.target,name:edge.id}) })) };
+}
+export function layoutGraph(graph) {
+  const candidates=['TB','LR'].map(direction=>directionalLayout(graph,direction));
+  const score=layout=>{
+    if(!layout.nodes.length)return 0;
+    const width=Math.max(...layout.nodes.map(n=>n.x+n.width))-Math.min(...layout.nodes.map(n=>n.x));
+    const height=Math.max(...layout.nodes.map(n=>n.y+n.height+90))-Math.min(...layout.nodes.map(n=>n.y));
+    return Math.max(width/1.15,height);
+  };
+  return candidates.reduce((best,next)=>score(next)<score(best)*0.9?next:best);
 }
 function orthogonal(points) {
   const routed = [points[0]];
@@ -94,7 +104,17 @@ export function skeletonForGraph(graph) {
   }
   for (const edge of laid.edges) {
     if (!edge.route) continue;
-    const route = edge.route, points = orthogonal(route.points), first = points[0], last = points.at(-1);
+    const route = edge.route;
+    const endpoint=(id,toward)=>{
+      const node=laid.nodes.find(n=>n.id===id),cx=node.x+node.width/2,cy=node.y+node.height/2;
+      const dx=toward.x-cx,dy=toward.y-cy;
+      const scale=Math.min(dx?node.width/2/Math.abs(dx):Infinity,dy?node.height/2/Math.abs(dy):Infinity);
+      return {x:cx+dx*scale,y:cy+dy*scale};
+    };
+    const routed=[...route.points];
+    routed[0]=endpoint(edge.source,routed[1]);
+    routed[routed.length-1]=endpoint(edge.target,routed.at(-2));
+    const points = orthogonal(routed), first = points[0], last = points.at(-1);
     result.push({...common,id:edge.id,type:'arrow',x:first.x,y:first.y,width:last.x-first.x,height:last.y-first.y,
       points:points.map(p=>[p.x-first.x,p.y-first.y]),endArrowhead:'arrow',roundness:null,
       start:{id:edge.source},end:{id:edge.target},customData:{codexEdgeID:edge.id}});

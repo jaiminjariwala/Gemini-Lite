@@ -56,3 +56,15 @@ test('cloud nodes use their actual vendor icons without blue containers',()=>{
  assert.equal(serviceFor({title:'API',service:'API Gateway'}).cloud,undefined);
  assert.equal(serviceFor({title:'API',service:'AWS API Gateway'}).cloud,true);
 });
+
+test('routed arrows meet actual node boundaries including caption spacing',()=>{
+ const layout=layoutGraph(graph),elements=skeletonForGraph(graph);
+ for(const edge of graph.edges){
+  const arrow=elements.find(e=>e.id===edge.id);
+  for(const [id,point] of [[edge.source,arrow.points[0]],[edge.target,arrow.points.at(-1)]]){
+   const n=layout.nodes.find(n=>n.id===id),x=arrow.x+point[0],y=arrow.y+point[1];
+   assert.ok(x>=n.x-0.1&&x<=n.x+n.width+0.1&&y>=n.y-0.1&&y<=n.y+n.height+0.1,`${edge.id} misses ${id}`);
+   assert.ok(Math.min(Math.abs(x-n.x),Math.abs(x-n.x-n.width),Math.abs(y-n.y),Math.abs(y-n.y-n.height))<0.1);
+  }
+ }
+});

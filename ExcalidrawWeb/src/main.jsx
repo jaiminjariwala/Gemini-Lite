@@ -6,7 +6,7 @@ import './style.css';
 import { skeletonForGraph, safeAppState, filesForGraph } from './scene.mjs';
 import { placeServicePopover, selectedService } from './service-popover.mjs';
 
-let api, loading = true, timer, png = null, revision = 0, lastNotify = 0, mode = 'editor', selectedDetail = null, updateDetail, dismissedDetail = null, detailRevision = 0;
+let api, loading = true, timer, png = null, revision = 0, lastNotify = 0, mode = 'editor', selectedDetail = null, updateDetail, dismissedDetail = null, detailRevision = 0, pointerDown = false, pointerDragged = false;
 const post = payload => window.webkit?.messageHandlers?.nativeCanvas?.postMessage(payload);
 window.addEventListener('error', e => post({type:'error', message: e.message}));
 window.addEventListener('unhandledrejection', e => post({type:'error', message: String(e.reason?.message || e.reason)}));
@@ -44,16 +44,6 @@ window.nativeCanvas = {
     await new Promise(resolve => setTimeout(resolve, 60));
     api.refresh();
     if (!saved || mode === 'preview') api.scrollToContent(elements, {fitToContent:true, viewportZoomFactor: mode === 'preview' ? 0.98 : 0.94, animate:false});
-    if (!saved && mode === 'editor' && elements.length) {
-      const state = api.getAppState();
-      if (state.zoom.value < 0.75) {
-        const minX = Math.min(...elements.map(e => e.x)), minY = Math.min(...elements.map(e => e.y));
-        const maxX = Math.max(...elements.map(e => e.x + e.width));
-        const zoom = 0.75;
-        const scrollX = maxX - minX < state.width / zoom ? (state.width / zoom - (maxX - minX)) / 2 - minX : 30 / zoom - minX;
-        api.updateScene({appState:{zoom:{value:zoom},scrollX,scrollY:100/zoom-minY},captureUpdate:CaptureUpdateAction.NEVER});
-      }
-    }
     loading = false;
     if (mode === 'preview') {
       const image = await preview(elements, files);
@@ -68,10 +58,12 @@ window.nativeCanvas = {
 };
 function showServiceDetails(elements, state, force = false) {
   const service = selectedService(elements,state.selectedElementIds);
+  if (pointerDown || pointerDragged) return;
   if (!service) { dismissedDetail = null; if(selectedDetail) { selectedDetail=null;updateDetail?.(null); } return; }
   if (dismissedDetail === service.codexNodeID && !force) return;
   dismissedDetail = null;
   const anchor = sceneCoordsToViewportCoords(service.anchor,state);
+  if(anchor.x < 0 || anchor.y < 0 || anchor.x > window.innerWidth || anchor.y > window.innerHeight){selectedDetail=null;updateDetail?.(null);return;}
   const measuredHeight = selectedDetail?.codexNodeID === service.codexNodeID ? document.querySelector('.service-detail')?.getBoundingClientRect().height : undefined;
   const position = placeServicePopover(anchor,{width:window.innerWidth,height:window.innerHeight},measuredHeight);
   const next = {...service,...position,viewportAnchor:anchor};
@@ -93,6 +85,15 @@ function App() {
   },[detail]);
   const closeDetail = () => { detailRevision++; dismissedDetail = selectedDetail?.codexNodeID; selectedDetail=null;setDetail(null); };
   useEffect(()=>{
+    let start;
+    const down=event=>{if(event.target.closest?.('.service-detail'))return;start={x:event.clientX,y:event.clientY};pointerDown=true;pointerDragged=false;};
+    const move=event=>{if(!pointerDown||!start)return;if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>5){pointerDragged=true;if(selectedDetail)closeDetail();}};
+    const up=()=>{pointerDown=false;start=null;};
+    const wheel=event=>{if(!event.target.closest?.('.service-detail')&&selectedDetail)closeDetail();};
+    window.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',up,true);window.addEventListener('wheel',wheel,true);
+    return()=>{window.removeEventListener('pointerdown',down,true);window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('wheel',wheel,true);};
+  },[]);
+  useEffect(()=>{
     const close = event => { if(event.key==='Escape' && selectedDetail) { event.stopImmediatePropagation(); closeDetail(); } };
     window.addEventListener('keydown',close,true);return()=>window.removeEventListener('keydown',close,true);
   },[]);
@@ -104,7 +105,7 @@ function App() {
       if (performance.now() - lastNotify > 100) { lastNotify = performance.now(); void publish(false); }
       clearTimeout(timer); timer = setTimeout(() => void publish(true).catch(e => post({type:'error',message:e.message})), 700);
     }}
-    onPointerUp={()=>{const current=detailRevision;requestAnimationFrame(()=>{if(current===detailRevision && api && !loading && mode==='editor')showServiceDetails(api.getSceneElements(),api.getAppState(),true);});}}
+    onPointerUp={()=>{const current=detailRevision;requestAnimationFrame(()=>{if(!pointerDragged && current===detailRevision && api && !loading && mode==='editor')showServiceDetails(api.getSceneElements(),api.getAppState(),true);});}}
     UIOptions={{canvasActions:{loadScene:false, saveToActiveFile:false, export:false, saveAsImage:true, toggleTheme:false}}}
     initialData={{appState:{viewBackgroundColor:'#ffffff',currentItemFontFamily:1,currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'#a5d8ff',currentItemFillStyle:'solid',currentItemRoughness:0.65}}}
   />{mode === 'editor' && detail && <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>

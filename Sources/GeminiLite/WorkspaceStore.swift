@@ -148,8 +148,8 @@ enum Credentials {
     }
     func cacheThumbnail(_ png: String, turnID: UUID) {
         guard png.hasPrefix("data:image/png;base64,"), png.utf8.count < 3_000_000,
-              let i = turns.firstIndex(where: { $0.id == turnID }), (turns[i].previewPNG != png || turns[i].previewStyleVersion != 3) else { return }
-        turns[i].previewPNG = png; turns[i].previewStyleVersion = 3; scheduleSave()
+              let i = turns.firstIndex(where: { $0.id == turnID }), (turns[i].previewPNG != png || turns[i].previewStyleVersion != 4) else { return }
+        turns[i].previewPNG = png; turns[i].previewStyleVersion = 4; scheduleSave()
     }
     func receiveScene(_ scene: ExcalidrawScene, revision: Int) {
         guard revision == canvasRevision, canvasScene != scene else { return }
