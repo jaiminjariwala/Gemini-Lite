@@ -7,9 +7,9 @@ rain.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/260_Mushroom-House-Li
 snow.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/Froggy_Cafe_Generic_LightSnow_Writing-scaled.jpg
 Images are bundled unmodified from the user-provided reference.
 
-Character animation loops (*-motion.mp4) and first-frame posters (*-poster.jpg): cropped, silent excerpts from Oddfellows’ Froggy Visual System showcase, the same reference film provided by the user.
+Character animation vignettes (*-motion.mp4) and first-frame posters (*-poster.jpg): cropped, silent excerpts from Oddfellows’ Froggy Visual System showcase, the same reference film provided by the user.
 Source page: https://oddfellows.tv/work/weatherfroggy
 Public source player: https://framerate.tv/embed/4eeiPtkp
 Original playback ID: P7U485ShhAvCCvHeChYgx915cM4eq9Bs3a011HWVGJWA
 Source intervals (seconds): sunny 9.45–10.60, rain 4.10–7.35, cloudy 47.10–47.80, snow 49.10–49.80, night 51.10–51.80.
-Clips are cropped to exclude showcase UI and slowed to 1/1.3 speed, 960px wide at 24fps, H.264 without audio. Character artwork remains Google/Oddfellows property and is excluded from this repository’s software license.
+Clips are cropped to exclude showcase UI, motion-interpolated, and retimed into cosine-eased forward-only scenes at 720px wide and 60fps, H.264 without audio. Playback lengths: sunny 4s, rain 5.5s, cloudy/snow/night 3.5s. Each scene plays once, eases to a stop, and holds its final pose; there is no repeat or reverse playback. Reproduction script: scripts/prepare-weather-motion.py. Character artwork remains Google/Oddfellows property and is excluded from this repository’s software license.
