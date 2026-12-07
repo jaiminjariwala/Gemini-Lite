@@ -134,12 +134,14 @@ public struct ChatTurn: Codable, Identifiable, Sendable {
     public var diagram: Architecture?
     public var previewPNG: String?
     public var previewStyleVersion: Int?
+    public var weather: WeatherSnapshot? = nil
     public var attachments: [AttachmentLabel]?
     public init(role: String, text: String, diagram: Architecture? = nil) { self.role = role; self.text = text; self.diagram = diagram }
 }
 public struct ModelReply: Codable, Sendable {
     public var text: String
     public var diagram: Architecture?
+    public var weatherRequest: WeatherRequest? = nil
     public static func decode(_ content: String) throws -> ModelReply {
         var clean = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.utf8.count < 500_000 else { throw CoreError.invalidResponse }
@@ -156,6 +158,7 @@ public struct ModelReply: Codable, Sendable {
               let reply = try? JSONDecoder().decode(ModelReply.self, from: data),
               !reply.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CoreError.invalidResponse }
         if let diagram = reply.diagram { _ = try diagram.validated() }
+        if let weather = reply.weatherRequest { _ = try weather.validated() }
         return reply
     }
 }
