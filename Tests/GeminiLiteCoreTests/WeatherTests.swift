@@ -40,6 +40,14 @@ final class WeatherTests: XCTestCase {
         XCTAssertEqual(WeatherCondition(code: 71, isDay: false).scene, "snow")
         XCTAssertEqual(WeatherCondition(code: 0, isDay: false).scene, "night")
     }
+    func testRequestedPresentation() {
+        for question in ["What's the weather?", "What's the weather today?", "Weather in Paris tomorrow"] {
+            XCTAssertEqual(WeatherPresentation.requested(for: question), .today)
+        }
+        for question in ["What's the weather this week?", "Show me full weather", "Hourly forecast", "10-day weather", "Weather for the next 5 days"] {
+            XCTAssertEqual(WeatherPresentation.requested(for: question), .full)
+        }
+    }
     func testWeatherSummaryUsesGroundedSystemInstructions() throws {
         let request = try CloudClient.request(connection: .init(), token: "test", turns: [.init(role: "user", text: "VERIFIED SNAPSHOT")], context: "", diagram: .init(), weatherContext: true)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])

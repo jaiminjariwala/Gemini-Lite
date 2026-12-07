@@ -252,7 +252,8 @@ enum Credentials {
                 if let weatherRequest = reply.weatherRequest {
                     assistant.diagram = nil
                     do {
-                        let weather = try await WeatherClient.fetch(weatherRequest)
+                        var weather = try await WeatherClient.fetch(weatherRequest)
+                        weather.presentation = WeatherPresentation.requested(for: prompt)
                         try Task.checkCancellation()
                         assistant.weather = weather
                         assistant.text = (try? await CloudClient.weatherAnswer(connection: config, token: token, question: prompt, snapshot: weather)) ?? weather.fallbackAnswer()

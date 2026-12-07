@@ -1,5 +1,14 @@
 import Foundation
 
+public enum WeatherPresentation: String, Codable, Sendable {
+    case today, full
+    public static func requested(for question: String) -> Self {
+        let text = question.lowercased().replacingOccurrences(of: "-", with: " ")
+        let detailed = #"\b(week|weekly|weekend|full|detailed|detail|extended|hourly|next\s+\d+\s+days?|\d+\s+day|all\s+(the\s+)?weather)\b"#
+        return text.range(of: detailed, options: .regularExpression) == nil ? .today : .full
+    }
+}
+
 public struct WeatherRequest: Codable, Equatable, Sendable {
     public var location: String
     public var dayOffset: Int
@@ -25,6 +34,7 @@ public struct WeatherDay: Codable, Equatable, Identifiable, Sendable {
 }
 public struct WeatherSnapshot: Codable, Equatable, Sendable {
     public var location: String; public var timezone: String; public var fetchedAt: Date; public var preferredUnit: String
+    public var presentation: WeatherPresentation? = nil
     public var selectedDay: Int; public var current: WeatherCurrent?; public var hours: [WeatherHour]; public var days: [WeatherDay]
     public var selected: WeatherDay { days[min(max(0, selectedDay), days.count - 1)] }
     public var calendar: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: timezone) ?? .gmt; return c }
