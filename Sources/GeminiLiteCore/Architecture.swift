@@ -7,8 +7,11 @@ public struct ServiceNode: Codable, Identifiable, Equatable, Sendable {
     public var detail: String
     public var x: Double
     public var y: Double
-    public init(id: String = UUID().uuidString, title: String, service: String, detail: String = "", x: Double, y: Double) {
-        self.id = id; self.title = title; self.service = service; self.detail = detail; self.x = x; self.y = y
+    public var parentID: String? = nil
+    public var shape: String? = nil
+    public var color: String? = nil
+    public init(id: String = UUID().uuidString, title: String, service: String, detail: String = "", x: Double, y: Double, parentID: String? = nil, shape: String? = nil, color: String? = nil) {
+        self.id = id; self.title = title; self.service = service; self.detail = detail; self.x = x; self.y = y; self.parentID = parentID; self.shape = shape; self.color = color
     }
 }
 public struct ServiceEdge: Codable, Identifiable, Equatable, Sendable {
@@ -35,6 +38,16 @@ public struct DiagramFlow: Codable, Identifiable, Equatable, Sendable {
     public var steps: [FlowStep]
     public init(id: String, title: String, steps: [FlowStep]) { self.id = id; self.title = title; self.steps = steps }
 }
+public struct DiagramGroup: Codable, Identifiable, Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var parentID: String?
+    public var color: String?
+    public var direction: String?
+    public init(id: String, title: String, parentID: String? = nil, color: String? = nil, direction: String? = nil) {
+        self.id = id; self.title = title; self.parentID = parentID; self.color = color; self.direction = direction
+    }
+}
 public struct Architecture: Codable, Equatable, Sendable {
     public var title: String
     public var nodes: [ServiceNode]
@@ -42,15 +55,35 @@ public struct Architecture: Codable, Equatable, Sendable {
     public var notes: [DiagramNote]? = nil
     public var edges: [ServiceEdge]
     public var flows: [DiagramFlow]? = nil
-    public init(title: String = "Untitled architecture", nodes: [ServiceNode] = [], edges: [ServiceEdge] = [], constraints: [String]? = nil, notes: [DiagramNote]? = nil, flows: [DiagramFlow]? = nil) {
-        self.title = title; self.nodes = nodes; self.edges = edges; self.constraints = constraints; self.notes = notes; self.flows = flows
+    public var groups: [DiagramGroup]? = nil
+    public var direction: String? = nil
+    public init(title: String = "Untitled architecture", nodes: [ServiceNode] = [], edges: [ServiceEdge] = [], constraints: [String]? = nil, notes: [DiagramNote]? = nil, flows: [DiagramFlow]? = nil, groups: [DiagramGroup]? = nil, direction: String? = nil) {
+        self.title = title; self.nodes = nodes; self.edges = edges; self.constraints = constraints; self.notes = notes; self.flows = flows; self.groups = groups; self.direction = direction
     }
     public func validated() throws -> Architecture {
         guard nodes.count <= 60, edges.count <= 120, title.count <= 200 else { throw CoreError.invalidDiagram }
         guard (constraints ?? []).count <= 6, (constraints ?? []).allSatisfy({ $0.count <= 160 }),
               (notes ?? []).count <= 4, (notes ?? []).allSatisfy({ note in note.text.count <= 160 && nodes.contains(where: { node in node.id == note.nodeID }) }) else { throw CoreError.invalidDiagram }
-        let ids = Set(nodes.map(\.id))
-        guard ids.count == nodes.count, Set(edges.map(\.id)).count == edges.count,
+        let containers = groups ?? []
+        let groupIDs = Set(containers.map(\.id))
+        let nodeIDs = Set(nodes.map(\.id))
+        let colors: Set<String> = ["blue", "green", "yellow", "pink", "purple", "orange", "neutral"]
+        let shapes: Set<String> = ["auto", "rectangle", "roundedRectangle", "circle", "ellipse", "diamond"]
+        guard containers.count <= 20, groupIDs.count == containers.count, groupIDs.isDisjoint(with: nodeIDs),
+              direction == nil || ["auto", "right", "down"].contains(direction!),
+              containers.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && $0.title.count <= 100 && ($0.color == nil || colors.contains($0.color!)) && ($0.direction == nil || ["right", "down"].contains($0.direction!)) }),
+              nodes.allSatisfy({ ($0.parentID == nil || groupIDs.contains($0.parentID!)) && ($0.shape == nil || shapes.contains($0.shape!)) && ($0.color == nil || colors.contains($0.color!)) }) else { throw CoreError.invalidDiagram }
+        let parents = Dictionary(uniqueKeysWithValues: containers.map { ($0.id, $0.parentID) })
+        for container in containers {
+            var seen: Set<String> = [container.id]
+            var parent = container.parentID
+            while let id = parent {
+                guard groupIDs.contains(id), seen.insert(id).inserted, seen.count <= 5 else { throw CoreError.invalidDiagram }
+                parent = parents[id] ?? nil
+            }
+        }
+        let ids = nodeIDs.union(groupIDs)
+        guard nodeIDs.count == nodes.count, Set(edges.map(\.id)).count == edges.count,
               nodes.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && $0.title.count <= 100 && $0.service.count <= 100 && $0.detail.count <= 1000 && $0.x.isFinite && $0.y.isFinite && (0...2000).contains($0.x) && (0...1400).contains($0.y) }),
               edges.allSatisfy({ ids.contains($0.source) && ids.contains($0.target) && $0.source != $0.target && $0.label.count <= 160 }) else { throw CoreError.invalidDiagram }
         let paths = flows ?? []

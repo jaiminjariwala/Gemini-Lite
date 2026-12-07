@@ -36,6 +36,21 @@ final class ArchitectureTests: XCTestCase {
         graph.notes = validNotes; graph.removeNode("client")
         XCTAssertTrue(graph.notes?.isEmpty == true); XCTAssertNoThrow(try graph.validated())
     }
+    func testGroupHierarchyAndShapes() throws {
+        var graph = Architecture.example
+        graph.groups = [.init(id: "app", title: "Application", color: "green"), .init(id: "module", title: "Upload module", parentID: "app", color: "yellow")]
+        graph.nodes[0].parentID = "module"; graph.nodes[0].shape = "ellipse"; graph.nodes[0].color = "purple"
+        XCTAssertNoThrow(try graph.validated())
+        XCTAssertEqual(try JSONDecoder().decode(Architecture.self, from: JSONEncoder().encode(graph)), graph)
+        graph.groups![0].parentID = "module"
+        XCTAssertThrowsError(try graph.validated())
+        graph.groups![0].parentID = nil; graph.nodes[0].parentID = "missing"
+        XCTAssertThrowsError(try graph.validated())
+        graph.nodes[0].parentID = "module"; graph.nodes[0].shape = "script"
+        XCTAssertThrowsError(try graph.validated())
+        graph.nodes[0].shape = "rectangle"; graph.groups![0].id = graph.nodes[0].id
+        XCTAssertThrowsError(try graph.validated())
+    }
     func testFlowValidationAndPersistence() throws {
         var graph = Architecture.example
         graph.flows = [.init(id: "upload", title: "Upload a file", steps: [.init(edgeID: graph.edges[0].id, explanation: "The client asks the API to upload a file.")])]
