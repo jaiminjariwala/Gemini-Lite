@@ -55,10 +55,13 @@ public struct Architecture: Codable, Equatable, Sendable {
     ])
 }
 public enum CoreError: LocalizedError {
-    case invalidDiagram, invalidResponse, invalidEndpoint, missingConnection, provider(Int), emptyProject
+    case emptyResponse, truncatedResponse, blockedResponse, invalidDiagram, invalidResponse, invalidEndpoint, missingConnection, provider(Int), emptyProject
     public var errorDescription: String? {
         switch self {
         case .invalidDiagram: "The model returned an invalid diagram. Your current canvas was kept."
+        case .emptyResponse: "Gemini returned an empty reply. Your message was kept; please retry."
+        case .truncatedResponse: "The reply was cut off before it finished. Try a shorter request."
+        case .blockedResponse: "Gemini couldn't answer this request. Try rephrasing it."
         case .invalidResponse: "The model did not return the expected response. Try another model or retry."
         case .invalidEndpoint: "Use an HTTPS chat-completions endpoint (HTTP is allowed only for localhost)."
         case .missingConnection: "Add your cloud connection in Settings first."
@@ -81,12 +84,19 @@ public struct ModelReply: Codable, Sendable {
     public var diagram: Architecture?
     public static func decode(_ content: String) throws -> ModelReply {
         var clean = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        if clean.hasPrefix("```") {
+        guard !clean.isEmpty, clean.utf8.count < 500_000 else { throw CoreError.invalidResponse }
+        if clean.hasPrefix("```json") || (clean.hasPrefix("```\n{") && clean.hasSuffix("```")) {
             let lines = clean.components(separatedBy: "\n")
-            clean = lines.dropFirst().dropLast().joined(separator: "\n")
+            clean = lines.dropFirst().dropLast().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        guard let data = clean.data(using: .utf8), data.count < 500_000,
-              let reply = try? JSONDecoder().decode(ModelReply.self, from: data), !reply.text.isEmpty else { throw CoreError.invalidResponse }
+        // Ordinary prose is a valid chat answer. Never expose malformed JSON as
+        // the answer, and keep graph validation strict before opening a canvas.
+        if !clean.hasPrefix("{"), !clean.hasPrefix("[") {
+            return ModelReply(text: clean, diagram: nil)
+        }
+        guard let data = clean.data(using: .utf8),
+              let reply = try? JSONDecoder().decode(ModelReply.self, from: data),
+              !reply.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CoreError.invalidResponse }
         if let diagram = reply.diagram { _ = try diagram.validated() }
         return reply
     }

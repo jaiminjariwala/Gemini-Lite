@@ -12,7 +12,7 @@ for (size, filename) in [(16,"icon_16x16"),(32,"icon_16x16@2x"),(32,"icon_32x32"
     let transform = NSAffineTransform(); transform.scale(by: scale); transform.concat()
     NSColor.white.setFill()
     NSBezierPath(roundedRect: NSRect(x: 40, y: 40, width: 944, height: 944), xRadius: 210, yRadius: 210).fill()
-    let logoURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Sources/GeminiLite/Resources/Brand/GeminiLite.png")
+    let logoURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Sources/GeminiLite/Resources/ProviderIcons/google.png")
     guard let logo = NSImage(contentsOf: logoURL) else { fatalError("Cannot render Gemini logo") }
     logo.draw(in: NSRect(x: 140, y: 140, width: 744, height: 744), from: .zero, operation: .sourceOver, fraction: 1)
     NSGraphicsContext.restoreGraphicsState()

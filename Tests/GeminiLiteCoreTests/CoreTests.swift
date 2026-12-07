@@ -25,7 +25,8 @@ final class ArchitectureTests: XCTestCase {
     func testReplyValidation() throws {
         let reply = try ModelReply.decode("```json\n{\"text\":\"Hello\",\"diagram\":null}\n```")
         XCTAssertEqual(reply.text, "Hello")
-        XCTAssertThrowsError(try ModelReply.decode("Not JSON"))
+        XCTAssertEqual(try ModelReply.decode("Hello! How can I help?").text, "Hello! How can I help?")
+        XCTAssertThrowsError(try ModelReply.decode("{broken JSON"))
         XCTAssertThrowsError(try ModelReply.decode("{\"text\":\"\",\"diagram\":null}"))
         XCTAssertThrowsError(try ModelReply.decode("{\"text\":\"Plan\",\"diagram\":{\"title\":\"Bad\",\"nodes\":[],\"edges\":[{\"id\":\"a\",\"source\":\"x\",\"target\":\"y\",\"label\":\"\"}]}}"))
     }
@@ -34,6 +35,10 @@ final class ArchitectureTests: XCTestCase {
         graph.nodes[2].service = "AWS Lambda"
         let request = try CloudClient.request(connection: .init(), token: "test-token", turns: [.init(role: "user", text: "Is this flow okay?")], context: "FILE: api.ts\nexample", diagram: graph)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        let format = try XCTUnwrap(json["response_format"] as? [String: Any])
+        XCTAssertEqual(format["type"] as? String, "json_schema")
+        let schema = try XCTUnwrap(format["json_schema"] as? [String: Any])
+        XCTAssertEqual(schema["name"] as? String, "visual_reply")
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
         XCTAssertTrue(messages[1]["content"]!.contains("AWS Lambda"))
         XCTAssertTrue(messages[1]["content"]!.contains("FILE: api.ts"))
@@ -79,6 +84,18 @@ final class ProjectImportTests: XCTestCase {
     }
 }
 final class CloudTransportTests: XCTestCase {
+    func testMultipartAndIncompleteReplies() async throws {
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: config)
+        let reply = try await CloudClient.complete(connection: .init(endpoint: "https://example.invalid/multipart", model: "test"), token: "test", turns: [], context: "", diagram: .init(), session: session)
+        XCTAssertEqual(reply.text, "Hello from Gemini")
+        for (path, expected) in [("empty", "empty reply"), ("truncated", "cut off")] {
+            do {
+                _ = try await CloudClient.complete(connection: .init(endpoint: "https://example.invalid/" + path, model: "test"), token: "test", turns: [], context: "", diagram: .init(), session: session)
+                XCTFail("Expected a useful error")
+            } catch { XCTAssertTrue(error.localizedDescription.contains(expected)) }
+        }
+    }
     func testCloudEnvelopeAndProviderFailure() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubURLProtocol.self]
@@ -95,6 +112,15 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        let path = request.url!.path
+        if ["/multipart", "/empty", "/truncated"].contains(path) {
+            let content: Any = path == "/multipart" ? [["type": "text", "text": "Hello from Gemini"]] : ""
+            let body: [String: Any] = ["choices": [["finish_reason": path == "/truncated" ? "length" : "stop", "message": ["content": content]]]]
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: body)); client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let success = request.url?.path == "/success"
         let content = "{\"choices\":[{\"message\":{\"content\":\"{\\\"text\\\":\\\"Architecture reviewed\\\",\\\"diagram\\\":null}\"}}]}"
         let response = HTTPURLResponse(url: request.url!, statusCode: success ? 200 : 401, httpVersion: "HTTP/1.1", headerFields: nil)!

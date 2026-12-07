@@ -2,7 +2,7 @@ import SwiftUI
 
 struct GeminiMark: View {
     private var mark: NSImage? {
-        guard let url = Bundle.module.url(forResource: "GeminiLite", withExtension: "png", subdirectory: "Brand") else { return nil }
+        guard let url = Bundle.module.url(forResource: "google", withExtension: "png", subdirectory: "ProviderIcons") else { return nil }
         return NSImage(contentsOf: url)
     }
     var body: some View {

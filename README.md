@@ -1,4 +1,4 @@
-<p align="center"><img src="Sources/GeminiLite/Resources/Brand/GeminiLite.png" width="100" alt="Gemini Lite icon"></p>
+<p align="center"><img src="Sources/GeminiLite/Resources/ProviderIcons/google.png" width="100" alt="Gemini Lite icon"></p>
 
 # Gemini Lite
 
