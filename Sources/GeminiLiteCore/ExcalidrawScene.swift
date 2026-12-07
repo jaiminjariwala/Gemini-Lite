@@ -3,11 +3,13 @@ import Foundation
 public struct ExcalidrawScene: Codable, Equatable, Sendable {
     public let json: String
     public let previewPNG: String?
+    public let previewStyleVersion: Int?
     public init(json: String, previewPNG: String? = nil) throws {
         guard let data = json.data(using: .utf8), data.count <= 10_000_000,
               let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let elements = object["elements"] as? [[String: Any]], elements.count <= 1200 else { throw CoreError.invalidDiagram }
         self.json = json
+        self.previewStyleVersion = object["renderVersion"] as? Int
         if let previewPNG, previewPNG.hasPrefix("data:image/png;base64,"), previewPNG.utf8.count <= 3_000_000 { self.previewPNG = previewPNG } else { self.previewPNG = nil }
     }
     /// The model receives editable element semantics, never embedded image files.

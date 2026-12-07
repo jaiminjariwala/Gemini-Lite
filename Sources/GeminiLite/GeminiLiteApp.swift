@@ -178,7 +178,7 @@ struct WorkspaceView: View {
                                     if let weather = turn.weather, !weather.days.isEmpty { WeatherCard(snapshot: weather) }
                                     Text(.init(turn.text)).font(.ui(size: 13)).lineSpacing(5).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                                     if let diagram = turn.diagram {
-                                        DiagramProposal(diagram: diagram, useCachedPreview: turn.previewStyleVersion == 6 || (store.activeProposalID == turn.id && store.canvasScene != nil), png: store.activeProposalID == turn.id ? (store.canvasScene?.previewPNG ?? turn.previewPNG) : turn.previewPNG, onThumbnail: { store.cacheThumbnail($0, turnID: turn.id) }) {
+                                        DiagramProposal(diagram: diagram, useCachedPreview: turn.previewStyleVersion == 7 || (store.activeProposalID == turn.id && store.canvasScene?.previewStyleVersion == 7), png: store.activeProposalID == turn.id && store.canvasScene?.previewStyleVersion == 7 ? (store.canvasScene?.previewPNG ?? turn.previewPNG) : turn.previewPNG, onThumbnail: { store.cacheThumbnail($0, turnID: turn.id) }) {
                                             store.openDiagram(diagram, proposalID: turn.id)
                                             workspaceVisible = true
                                         }
@@ -310,7 +310,13 @@ struct DiagramProposal: View {
     var body: some View {
         Group {
             if useCachedPreview, let image {
-                Button(action: onOpen) { Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).contentShape(Rectangle()) }.buttonStyle(.plain)
+                Button(action: onOpen) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(diagram.title).font(.ui(size: 12, weight: .medium)).lineLimit(2)
+                        Image(nsImage: image).interpolation(.high).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 360)
+                        HStack { Text("\(diagram.nodes.count) services"); Spacer(); Text("Open canvas"); Image(systemName: "arrow.up.right") }.font(.ui(size: 10)).foregroundStyle(Design.muted)
+                    }.padding(12).contentShape(Rectangle())
+                }.buttonStyle(.plain)
             } else {
                 ExcalidrawPanel(previewGraph: diagram, onThumbnail: onThumbnail)
                     .frame(height: 230).allowsHitTesting(false)

@@ -1,9 +1,9 @@
 import {compoundLayout} from './layout.mjs';
 import { serviceFiles } from './service-icons.mjs';
 
-const W = 240, H = 144;
+const W = 220, H = 96;
 export function nodeSize(node) {
- if(serviceFor(node).cloud)return {width:112,height:112};
+ if(serviceFor(node).cloud)return {width:96,height:96};
  if(node.shape==='circle')return {width:130,height:130};
  if(node.shape==='ellipse')return {width:190,height:80};
  if(node.shape==='diamond')return {width:210,height:145};
@@ -12,8 +12,8 @@ export function nodeSize(node) {
 const colors={blue:'#a5d8ff',green:'#b2f2bb',yellow:'#ffec99',pink:'#ffc9c9',purple:'#d0bfff',orange:'#ffd8a8',neutral:'#f1f3f5'};
 function captionFor(node){
  const service=serviceFor(node);
- if(service.cloud)return {text:node.title+' '+service.name,width:Math.max(220,node.title.length*13),height:90};
- if(service.key!=='client'&&node.title.toLowerCase()!==service.name.toLowerCase())return {text:service.name,width:Math.max(160,service.name.length*10),height:55};
+ if(service.cloud){const title=wrap(node.title,22,2),extra=node.title.toLowerCase()!==service.name.toLowerCase();return {text:title+(extra?' '+service.name:''),width:Math.min(230,Math.max(140,...title.split('\n').map(t=>t.length*13),extra?service.name.length*10:0)),height:title.split('\n').length*30+(extra?36:18)};}
+ if(service.key!=='client'&&node.title.toLowerCase()!==service.name.toLowerCase())return {text:service.name,left:12,width:Math.min(260,Math.max(64,...wrap(service.name,26,2).split('\n').map(t=>t.length*10))),height:wrap(service.name,26,2).split('\n').length*22+12};
  return null;
 }
 const definitions = [
@@ -67,16 +67,27 @@ function wrap(text, width, maxLines = 3) {
   return lines.join('\n');
 }
 function headerHeight(graph) {
-  if(graph.groups?.length && !(graph.constraints||[]).length)return 45;
-  const lines = (graph.constraints || []).slice(0,4).reduce((n,t)=>n+wrap(t,37,2).split('\n').length,1);
-  return Math.max(180, lines * 29 + 45);
+ const titleLines=wrap(graph.title,42,4).split('\n').length;
+ const constraints=(graph.constraints||[]).join(' · ');
+ return titleLines*28+(constraints?wrap(constraints,55,5).split('\n').length*21+26:12);
 }
 export async function layoutGraph(graph) { return compoundLayout(graph,nodeSize,captionFor,headerHeight(graph)); }
+function roundedWaypoints(points){
+ if(points.length<3)return points;
+ const out=[points[0]];
+ for(let i=1;i<points.length-1;i++){
+  const a=points[i-1],p=points[i],b=points[i+1],before=Math.hypot(p.x-a.x,p.y-a.y),after=Math.hypot(b.x-p.x,b.y-p.y),r=Math.min(12,before/3,after/3);
+  for(const distance of [r*2,r])out.push({x:p.x+(a.x-p.x)*distance/before,y:p.y+(a.y-p.y)*distance/before});
+  out.push(p);
+  for(const distance of [r,r*2])out.push({x:p.x+(b.x-p.x)*distance/after,y:p.y+(b.y-p.y)*distance/after});
+ }
+ out.push(points.at(-1));return out;
+}
 export async function skeletonForGraph(graph) {
   if (!graph?.nodes?.length) return [];
   const laid = await layoutGraph(graph), result = [];
   const grouped=!!graph.groups?.length,fontFamily=grouped?2:1;
-  const common = {strokeColor:'#252525',strokeWidth:grouped?1.5:2.2,roughness:grouped?0:0.65,fillStyle:'solid'};
+  const common = {strokeColor:'#252525',strokeWidth:grouped?1.5:2.2,roughness:grouped?0:0.2,fillStyle:'solid'};
   const groupDepth=group=>{let depth=0,parent=group.parentID;while(parent){depth++;parent=laid.groups.find(g=>g.id===parent)?.parentID;}return depth;};
   for(const group of [...(laid.groups||[])].sort((a,b)=>groupDepth(a)-groupDepth(b))){
     result.push({...common,id:group.id,type:'rectangle',x:group.x,y:group.y,width:group.width,height:group.height,roundness:{type:3},backgroundColor:colors[group.color]||'#f1f3f5',roughness:0,strokeWidth:1.5,customData:{codexGroupID:group.id,parentID:group.parentID}});
@@ -84,7 +95,7 @@ export async function skeletonForGraph(graph) {
   }
   for (const edge of laid.edges) {
     if (!edge.route) continue;
-    const route = edge.route,points=route.points,first=points[0],last=points.at(-1);
+    const route = edge.route,points=roundedWaypoints(route.points),first=points[0],last=points.at(-1);
     result.push({...common,id:edge.id,type:'arrow',x:first.x,y:first.y,width:last.x-first.x,height:last.y-first.y,
       points:points.map(p=>[p.x-first.x,p.y-first.y]),endArrowhead:'arrow',roundness:points.length>2?{type:2}:null,
       start:{id:edge.source},end:{id:edge.target},customData:{codexEdgeID:edge.id}});
@@ -108,24 +119,22 @@ export async function skeletonForGraph(graph) {
       const shape=node.shape==='circle'||node.shape==='ellipse'?'ellipse':node.shape==='diamond'?'diamond':node.shape==='rectangle'||node.shape==='roundedRectangle'?'rectangle':client?'ellipse':'rectangle';
       result.push({...common,id:node.id,type:shape,x:node.x,y:node.y,width:node.width,height:node.height,
         roundness:shape==='rectangle'&&node.shape!=='rectangle'?{type:3}:null,backgroundColor:colors[node.color]||'#a5d8ff',groupIds,customData,
-        label:{text:wrap(node.title,18,3),fontFamily,fontSize:grouped?20:28,textAlign:'center',verticalAlign:'middle'}});
+        label:{text:wrap(node.title,18,3),fontFamily,fontSize:grouped?20:24,textAlign:'center',verticalAlign:'middle'}});
       if (!client && node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+12,y:node.y+node.height+16,text:wrap(service.name,26,2),fontFamily,fontSize:18,strokeColor:'#666666',groupIds,customData});
     }
   }
 
-  const header={...common,strokeColor:grouped?'transparent':'#666666',strokeStyle:grouped?'solid':'dashed',backgroundColor:'transparent',roundness:{type:3}};
-  result.push({...header,id:'gemini-task',type:'rectangle',x:55,y:25,width:555,height:headerHeight(graph),groupIds:['task-header'],customData:{diagramFlows:(graph.flows||[]).map(flow=>({...flow,steps:flow.steps.map(step=>{const edge=graph.edges.find(e=>e.id===step.edgeID);return {...step,source:edge?.source,target:edge?.target};})}))}});
-  result.push({id:'gemini-task-text',type:'text',x:80,y:grouped?25:60,text:(grouped?'':'Task: ')+wrap(graph.title,grouped?65:30,3),fontFamily,fontSize:27,strokeColor:'#666666',groupIds:['task-header']});
-  const constraints=(graph.constraints||[]).slice(0,4);
-  const constraintText=constraints.length?'Constraints:\n'+constraints.map(t=>'• '+wrap(t,37,2)).join('\n'):'Constraints:\nNot specified yet';
-  if(constraints.length||!grouped){result.push({...header,id:'gemini-constraints',type:'rectangle',x:650,y:25,width:590,height:headerHeight(graph),groupIds:['constraints-header']});
-  result.push({id:'gemini-constraints-text',type:'text',x:675,y:48,text:constraintText,fontFamily,fontSize:22,strokeColor:'#666666',groupIds:['constraints-header']});}
-  let noteY = Math.max(...laid.nodes.map(n=>n.y+n.height))+170;
-  for (const [index,note] of (graph.notes||[]).entries()) {
-    const node=laid.nodes.find(n=>n.id===note.nodeID); if(!node)continue;
-    result.push({...common,id:`gemini-note-${index}`,type:'rectangle',x:55+index*330,y:noteY,width:280,height:140,
-      backgroundColor:'#f8c2d5',strokeWidth:1.8,roughness:1.1,
-      label:{text:wrap(note.text,23,4),fontFamily,fontSize:22,textAlign:'center'},customData:{noteFor:note.nodeID}});
+  const constraints=(graph.constraints||[]).slice(0,6),headerWidth=Math.max(560,Math.min(1100,laid.width));
+  const header={...common,strokeColor:constraints.length?'#b8b8bd':'transparent',strokeStyle:'dashed',backgroundColor:'transparent',roundness:{type:3}};
+  result.push({...header,id:'gemini-task',type:'rectangle',x:55,y:20,width:headerWidth,height:headerHeight(graph),groupIds:['task-header'],customData:{diagramFlows:(graph.flows||[]).map(flow=>({...flow,steps:flow.steps.map(step=>{const edge=graph.edges.find(e=>e.id===step.edgeID);return {...step,source:edge?.source,target:edge?.target};})}))}});
+  const title=wrap(graph.title,42,4);
+  result.push({id:'gemini-task-text',type:'text',x:75,y:30,text:title,fontFamily,fontSize:24,strokeColor:'#555555',groupIds:['task-header']});
+  if(constraints.length)result.push({id:'gemini-constraints-text',type:'text',x:75,y:38+title.split('\n').length*28,text:wrap(constraints.join(' · '),55,5),fontFamily,fontSize:16,strokeColor:'#777777',groupIds:['task-header']});
+  const noteY=Math.max(...laid.nodes.map(n=>n.y+n.height+(captionFor(n)?.height||0)),...(laid.groups||[]).map(g=>g.y+g.height))+45;
+  for(const [index,note]of(graph.notes||[]).entries()){
+   if(!laid.nodes.some(n=>n.id===note.nodeID))continue;
+   const text=wrap(note.text,26,7),height=Math.max(70,text.split('\n').length*23+20);
+   result.push({...common,id:`gemini-note-${index}`,type:'rectangle',x:55+index*285,y:noteY,width:270,height,backgroundColor:'#f8c2d5',strokeWidth:1.3,roughness:.5,label:{text,fontFamily,fontSize:18,textAlign:'center'},customData:{noteFor:note.nodeID}});
   }
   return result;
 }

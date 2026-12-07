@@ -4,6 +4,7 @@ import { Excalidraw, convertToExcalidrawElements, exportToBlob, restoreElements,
 import '@excalidraw/excalidraw/index.css';
 import './style.css';
 import { skeletonForGraph, safeAppState, filesForGraph } from './scene.mjs';
+import {upgradeServiceImages} from './icon-upgrade.mjs';
 import {editedGraph,managedElementIDs} from './arrange.mjs';
 import { FlowPlayer } from './FlowPlayer.jsx';
 import { placeServicePopover, selectedService } from './service-popover.mjs';
@@ -15,11 +16,12 @@ window.addEventListener('unhandledrejection', e => post({type:'error', message: 
 const toElements = async graph => convertToExcalidrawElements(await skeletonForGraph(graph), {regenerateIds:false});
 async function preview(elements, files = {}) {
   if (!elements.some(e => !e.isDeleted)) return null;
-  const blob = await exportToBlob({ elements, files, appState: { viewBackgroundColor: '#ffffff', exportBackground: true, exportWithDarkMode: false }, mimeType: 'image/png', maxWidthOrHeight: 1800, exportPadding: 20 });
+  const overview=elements.filter(e=>!['gemini-task','gemini-task-text','gemini-constraints','gemini-constraints-text'].includes(e.id)&&!e.id.startsWith('gemini-note-')&&!e.customData?.noteFor&&!e.groupIds?.some(id=>id==='task-header'||id==='constraints-header')&&!e.containerId?.startsWith('gemini-note-'));
+  const blob = await exportToBlob({ elements:overview.length?overview:elements, files, appState: { viewBackgroundColor: '#ffffff', exportBackground: true, exportWithDarkMode: false }, mimeType: 'image/png', getDimensions:(width,height)=>{const scale=Math.min(2,3200/Math.max(width,height));return {width:Math.round(width*scale),height:Math.round(height*scale),scale};}, exportPadding: 20 });
   return await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
 }
 function sceneJSON() {
-  return JSON.stringify({ type:'excalidraw', version:2, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
+  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:7, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
 }
 async function publish(includePreview = false) {
   if (!api || loading || mode !== 'editor') return null;
@@ -36,8 +38,9 @@ window.nativeCanvas = {
     try {
     revision = payload.revision; mode = payload.mode || 'editor'; png = null;
     const saved = payload.scene ? JSON.parse(payload.scene) : null;
-    const files = saved?.files || filesForGraph(payload.graph);
+    const files = saved ? {...saved.files} : filesForGraph(payload.graph);
     let elements = saved ? restoreElements(saved.elements, null) : await toElements(payload.graph);
+    elements=upgradeServiceImages(elements,files);
     if(generation!==loadGeneration)return "superseded";
     selectedDetail = null; dismissedDetail = null; updateDetail?.(null);
     // Export loads the scene fonts before dimensions and the editor cache are built.
@@ -51,6 +54,15 @@ window.nativeCanvas = {
     await new Promise(resolve => setTimeout(resolve, 60));
     api.refresh();
     if (!saved || mode === 'preview') api.scrollToContent(elements, {fitToContent:true, viewportZoomFactor: mode === 'preview' ? 0.98 : 0.94, animate:false});
+    if(!saved&&mode==='editor'){
+      const state=api.getAppState();
+      // Big diagrams remain explorable at a readable scale instead of fitting
+      // every service into a tiny, illegible overview.
+      if(state.zoom.value<0.6){
+        const blocks=elements.filter(e=>e.id===e.customData?.codexNodeID);
+        const first=blocks[0];if(first)api.updateScene({appState:{zoom:{value:0.6},scrollX:30/0.6-Math.min(...blocks.map(e=>e.x)),scrollY:100/0.6-first.y},captureUpdate:CaptureUpdateAction.NEVER});
+      }
+    }
     if(generation!==loadGeneration)return "superseded";
     loading = false;updateEpoch?.(n=>n+1);
     if (mode === 'preview') {

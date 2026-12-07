@@ -1,3 +1,4 @@
+import {foldedCandidates} from './compact.mjs';
 import ELK from 'elkjs/lib/elk.bundled.js';
 const elk=new ELK();
 export function simplifyRoute(points){
@@ -29,7 +30,7 @@ function independentContainers(graph,sizeFor,captionFor,headerHeight){
    cursor+=(horizontal?child.width:child.height+(child.caption||0))+45;
   }
  }
- let x=55;for(const box of containers){place(box,x,headerHeight+70);x+=box.width+180;}
+ let x=55;for(const box of containers){place(box,x,headerHeight+40);x+=box.width+180;}
  const nodeMap=new Map(nodes.map(n=>[n.id,n]));
  const edges=graph.edges.map(e=>{
   const a=nodeMap.get(e.source),b=nodeMap.get(e.target),right=a.x<b.x;
@@ -51,20 +52,21 @@ function independentContainers(graph,sizeFor,captionFor,headerHeight){
 export async function compoundLayout(graph,sizeFor,captionFor,headerHeight){
  const independent=independentContainers(graph,sizeFor,captionFor,headerHeight);if(independent)return independent;
  const groups=graph.groups||[],groupIDs=new Set(groups.map(g=>g.id));
- async function candidate(direction){
+ async function candidate(direction,wrapped=false){
   const options={
    'elk.algorithm':'layered','elk.direction':direction,'elk.hierarchyHandling':'INCLUDE_CHILDREN','elk.edgeRouting':'ORTHOGONAL',
    'elk.layered.cycleBreaking.strategy':'GREEDY_MODEL_ORDER',
    'elk.layered.nodePlacement.favorStraightEdges':'true','elk.layered.unnecessaryBendpoints':'false',
-   'elk.spacing.nodeNode':'70','elk.layered.spacing.nodeNodeBetweenLayers':'105','elk.spacing.edgeNode':'28','elk.spacing.edgeEdge':'22',
+   'elk.spacing.nodeNode':'46','elk.layered.spacing.nodeNodeBetweenLayers':'68','elk.spacing.edgeNode':'28','elk.spacing.edgeEdge':'22',
    'elk.spacing.labelNode':'18','elk.spacing.labelLabel':'20','elk.edgeLabels.inline':'false','elk.edgeLabels.placement':'CENTER',
-   'elk.padding':'[top=62,left=36,bottom=40,right=36]'
+   'elk.padding':'[top=42,left=24,bottom=28,right=24]',
+   ...(wrapped?{'elk.layered.wrapping.strategy':'MULTI_EDGE','elk.aspectRatio':'1.35'}:{})
   };
   const byID=new Map();
   for(const group of groups)byID.set(group.id,{id:group.id,children:[],labels:[{text:group.title,width:Math.max(100,group.title.length*14),height:30}],layoutOptions:{...options,'elk.layered.cycleBreaking.strategy':'GREEDY','elk.direction':group.direction==='down'?'DOWN':group.direction==='right'?'RIGHT':direction,'elk.nodeLabels.placement':'INSIDE H_LEFT V_TOP'}});
   for(const node of graph.nodes){
    const caption=captionFor(node);
-   byID.set(node.id,{id:node.id,...sizeFor(node),labels:caption?[{text:caption.text,width:caption.width,height:caption.height}]:[],layoutOptions:{'elk.nodeLabels.placement':'OUTSIDE H_CENTER V_BOTTOM'}});
+   byID.set(node.id,{id:node.id,...sizeFor(node),labels:caption?[{text:caption.text,width:caption.width,height:caption.height}]:[],layoutOptions:{'elk.nodeLabels.placement':caption?.left!==undefined?'OUTSIDE H_LEFT V_BOTTOM':'OUTSIDE H_CENTER V_BOTTOM'}});
   }
   const root={id:'gemini-layout-root',children:[],edges:graph.edges.map(e=>({id:e.id,sources:[e.source],targets:[e.target],labels:e.label?[{text:e.label,width:Math.min(240,Math.max(45,e.label.length*11)),height:28}]:[]})),layoutOptions:options};
   for(const entity of [...groups,...graph.nodes]){
@@ -93,7 +95,7 @@ export async function compoundLayout(graph,sizeFor,captionFor,headerHeight){
    const x=ox+(container.x||0),y=oy+(container.y||0);offsets.set(container.id,{x,y});nodeMap.set(container.id,{...container,x,y});
    for(const child of container.children||[])collect(child,x,y);
   }
-  collect(laid,55,headerHeight+70);
+  collect(laid,55,headerHeight+40);
   function collectEdges(container){
    for(const edge of container.edges||[]){
     const offset=offsets.get(edge.container||container.id)||offsets.get(container.id);
@@ -107,8 +109,10 @@ export async function compoundLayout(graph,sizeFor,captionFor,headerHeight){
   collectEdges(laid);
   return {width:laid.width,height:laid.height,nodes:graph.nodes.map(n=>({...n,...sizeFor(n),x:nodeMap.get(n.id).x,y:nodeMap.get(n.id).y})),groups:groups.map(g=>({...g,x:nodeMap.get(g.id).x,y:nodeMap.get(g.id).y,width:nodeMap.get(g.id).width,height:nodeMap.get(g.id).height})),edges:graph.edges.map(e=>({...e,route:edgeMap.get(e.id)}))};
  }
- if(graph.direction==='right'||graph.direction==='down')return candidate(graph.direction==='right'?'RIGHT':'DOWN');
  const down=await candidate('DOWN'),right=await candidate('RIGHT');
+ const candidates=[down,right,...foldedCandidates(graph,sizeFor,captionFor,headerHeight)];
+ if(!groups.length&&graph.nodes.length>=5){try{candidates.push(await candidate('RIGHT',true));}catch{/* Compound/port combinations may not support wrapping; keep valid layouts. */}}
  const score=g=>Math.max(g.width/1.35,g.height);
- return score(right)<score(down)*.9?right:down;
+ return candidates.reduce((best,next)=>score(next)<score(best)?next:best);
+
 }

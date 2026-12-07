@@ -88,3 +88,15 @@ test('nested Hub/Leaf groups contain their children with two straight opposing s
  assert.equal(scene.find(e=>e.id==='hub').backgroundColor,'#ffc9c9');
  assert.ok(scene.findIndex(e=>e.id==='hub')<scene.findIndex(e=>e.id==='hub-out'));
 });
+
+test('long service chains use both dimensions even when the model suggests down',async()=>{
+ for(const count of [5,8,12]){
+  const graph={title:'Pipeline',direction:'down',nodes:Array.from({length:count},(_,i)=>({id:'n'+i,title:'Service '+i,service:'Service '+i,x:0,y:0})),edges:Array.from({length:count-1},(_,i)=>({id:'e'+i,source:'n'+i,target:'n'+(i+1),label:'Request'}))};
+  const layout=await layoutGraph(graph);
+  assert.ok(layout.height/layout.width<1.8,`chain of ${count} is still too tall`);
+  assert.ok(new Set(layout.nodes.map(n=>n.x)).size>1);
+  for(let i=0;i<layout.nodes.length;i++)for(let j=i+1;j<layout.nodes.length;j++){
+   const a=layout.nodes[i],b=layout.nodes[j];assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y);
+  }
+ }
+});
