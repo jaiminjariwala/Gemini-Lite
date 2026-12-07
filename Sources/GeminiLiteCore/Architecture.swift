@@ -20,15 +20,23 @@ public struct ServiceEdge: Codable, Identifiable, Equatable, Sendable {
         self.id = id; self.source = source; self.target = target; self.label = label
     }
 }
+public struct DiagramNote: Codable, Equatable, Sendable {
+    public var nodeID: String
+    public var text: String
+}
 public struct Architecture: Codable, Equatable, Sendable {
     public var title: String
     public var nodes: [ServiceNode]
+    public var constraints: [String]? = nil
+    public var notes: [DiagramNote]? = nil
     public var edges: [ServiceEdge]
-    public init(title: String = "Untitled architecture", nodes: [ServiceNode] = [], edges: [ServiceEdge] = []) {
-        self.title = title; self.nodes = nodes; self.edges = edges
+    public init(title: String = "Untitled architecture", nodes: [ServiceNode] = [], edges: [ServiceEdge] = [], constraints: [String]? = nil, notes: [DiagramNote]? = nil) {
+        self.title = title; self.nodes = nodes; self.edges = edges; self.constraints = constraints; self.notes = notes
     }
     public func validated() throws -> Architecture {
         guard nodes.count <= 60, edges.count <= 120, title.count <= 200 else { throw CoreError.invalidDiagram }
+        guard (constraints ?? []).count <= 6, (constraints ?? []).allSatisfy({ $0.count <= 160 }),
+              (notes ?? []).count <= 4, (notes ?? []).allSatisfy({ note in note.text.count <= 160 && nodes.contains(where: { node in node.id == note.nodeID }) }) else { throw CoreError.invalidDiagram }
         let ids = Set(nodes.map(\.id))
         guard ids.count == nodes.count, Set(edges.map(\.id)).count == edges.count,
               nodes.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && $0.title.count <= 100 && $0.service.count <= 100 && $0.detail.count <= 1000 && $0.x.isFinite && $0.y.isFinite && (0...2000).contains($0.x) && (0...1400).contains($0.y) }),
@@ -36,7 +44,7 @@ public struct Architecture: Codable, Equatable, Sendable {
         return self
     }
     public mutating func removeNode(_ id: String) {
-        nodes.removeAll { $0.id == id }; edges.removeAll { $0.source == id || $0.target == id }
+        nodes.removeAll { $0.id == id }; edges.removeAll { $0.source == id || $0.target == id }; notes?.removeAll { $0.nodeID == id }
     }
     public static let example = Architecture(title: "File upload & retrieval", nodes: [
         .init(id: "client", title: "Client", service: "Web / mobile", detail: "Requests a signed upload URL", x: 70, y: 245),
@@ -76,6 +84,7 @@ public struct ChatTurn: Codable, Identifiable, Sendable {
     public var text: String
     public var diagram: Architecture?
     public var previewPNG: String?
+    public var previewStyleVersion: Int?
     public var attachments: [AttachmentLabel]?
     public init(role: String, text: String, diagram: Architecture? = nil) { self.role = role; self.text = text; self.diagram = diagram }
 }

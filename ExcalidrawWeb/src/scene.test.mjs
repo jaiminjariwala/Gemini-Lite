@@ -10,7 +10,7 @@ test('layout separates cards even when every model coordinate overlaps',()=>{
  const layout=layoutGraph(graph);
  for(let i=0;i<layout.nodes.length;i++)for(let j=i+1;j<layout.nodes.length;j++){
   const a=layout.nodes[i],b=layout.nodes[j];
-  assert.ok(a.x+248<=b.x || b.x+248<=a.x || a.y+146<=b.y || b.y+146<=a.y,`${a.id} overlaps ${b.id}`);
+  assert.ok(a.x+270<=b.x || b.x+270<=a.x || a.y+168<=b.y || b.y+168<=a.y,`${a.id} overlaps ${b.id}`);
  }
  for(const e of layout.edges){assert.ok(e.route.points.length>=2);assert.ok(e.route.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));}
 });
@@ -29,3 +29,17 @@ test('cycles and disconnected components remain layoutable',()=>{
  assert.ok(skeletonForGraph(cyclic).length>0);
 });
 test('only serializable canvas preferences are persisted',()=>assert.deepEqual(safeAppState({scrollX:3,collaborators:new Map(),selectedElementIds:{secret:true}}),{viewBackgroundColor:undefined,scrollX:3,scrollY:undefined,zoom:undefined,gridSize:undefined}));
+
+test('whiteboard presentation matches the reference vocabulary',()=>{
+ const annotated={...graph,constraints:['MVP web app'],notes:[{nodeID:'api',text:'What validates the request?'}]};
+ const elements=skeletonForGraph(annotated);
+ assert.equal(elements.find(e=>e.id==='client').type,'ellipse');
+ assert.equal(elements.find(e=>e.id==='storage').backgroundColor,'#a5d8ff');
+ assert.equal(elements.find(e=>e.id==='storage').label.fontFamily,1);
+ assert.equal(elements.find(e=>e.id==='gemini-task').strokeStyle,'dashed');
+ assert.ok(elements.find(e=>e.id==='gemini-constraints-text').text.includes('MVP web app'));
+ assert.equal(elements.find(e=>e.id==='gemini-note-0').backgroundColor,'#f8c2d5');
+ for(const edge of elements.filter(e=>e.type==='arrow'))for(let i=1;i<edge.points.length;i++){
+  const a=edge.points[i-1],b=edge.points[i];assert.ok(Math.abs(a[0]-b[0])<0.1||Math.abs(a[1]-b[1])<0.1);
+ }
+});

@@ -177,7 +177,7 @@ struct WorkspaceView: View {
                                 } else {
                                     Text(.init(turn.text)).font(.ui(size: 13)).lineSpacing(5).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                                     if let diagram = turn.diagram {
-                                        DiagramProposal(diagram: diagram, png: store.activeProposalID == turn.id ? (store.canvasScene?.previewPNG ?? turn.previewPNG) : turn.previewPNG, onThumbnail: { store.cacheThumbnail($0, turnID: turn.id) }) {
+                                        DiagramProposal(diagram: diagram, useCachedPreview: turn.previewStyleVersion == 2 || (store.activeProposalID == turn.id && store.canvasScene != nil), png: store.activeProposalID == turn.id ? (store.canvasScene?.previewPNG ?? turn.previewPNG) : turn.previewPNG, onThumbnail: { store.cacheThumbnail($0, turnID: turn.id) }) {
                                             store.openDiagram(diagram, proposalID: turn.id)
                                             workspaceVisible = true
                                         }
@@ -298,6 +298,7 @@ struct WorkspaceView: View {
 struct DiagramProposal: View {
     @EnvironmentObject var store: WorkspaceStore
     let diagram: Architecture
+    let useCachedPreview: Bool
     let png: String?
     let onThumbnail: (String) -> Void
     let onOpen: () -> Void
@@ -307,7 +308,7 @@ struct DiagramProposal: View {
     }
     var body: some View {
         Group {
-            if let image {
+            if useCachedPreview, let image {
                 Button(action: onOpen) { Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).contentShape(Rectangle()) }.buttonStyle(.plain)
             } else {
                 ExcalidrawPanel(previewGraph: diagram, onThumbnail: onThumbnail)

@@ -79,7 +79,7 @@ function App() {
       clearTimeout(timer); timer = setTimeout(() => void publish(true).catch(e => post({type:'error',message:e.message})), 700);
     }}
     UIOptions={{canvasActions:{loadScene:false, saveToActiveFile:false, export:false, saveAsImage:true, toggleTheme:false}}}
-    initialData={{appState:{viewBackgroundColor:'#ffffff',currentItemFontFamily:2,currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'#a5d8ff',currentItemFillStyle:'solid',currentItemRoughness:0}}}
+    initialData={{appState:{viewBackgroundColor:'#ffffff',currentItemFontFamily:1,currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'#a5d8ff',currentItemFillStyle:'solid',currentItemRoughness:0.65}}}
   />{mode === 'editor' && detail && <aside className="service-detail"><strong>{detail.title || detail.service}</strong><span>{detail.service}</span><p>{detail.responsibilities || 'Ask Gemini to explain this component or explore its internals.'}</p></aside>}</>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

@@ -1,7 +1,7 @@
 import dagre from '@dagrejs/dagre';
 import { serviceFiles } from './service-icons.mjs';
 
-const W = 248, H = 146;
+const W = 270, H = 168;
 const definitions = [
   [/\bs3\b|simple storage/i, 's3', 'Amazon S3'],
   [/lambda/i, 'lambda', 'AWS Lambda'],
@@ -47,42 +47,87 @@ function wrap(text, width, maxLines = 3) {
   if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines.at(-1).slice(0, width - 1) + '…'; }
   return lines.join('\n');
 }
+function headerHeight(graph) {
+  const lines = (graph.constraints || []).slice(0,4).reduce((n,t)=>n+wrap(t,37,2).split('\n').length,1);
+  return Math.max(180, lines * 29 + 45);
+}
 export function layoutGraph(graph) {
   const g = new dagre.graphlib.Graph({ multigraph: true });
-  g.setGraph({ rankdir: 'TB', ranksep: 110, nodesep: 66, edgesep: 28, marginx: 35, marginy: 80 });
+  g.setGraph({ rankdir: 'LR', ranksep: 200, nodesep: 170, edgesep: 40, marginx: 55, marginy: headerHeight(graph)+115 });
   g.setDefaultEdgeLabel(() => ({}));
   for (const node of graph.nodes || []) g.setNode(node.id, { width: W, height: H });
   for (const edge of graph.edges || []) {
     if (!g.hasNode(edge.source) || !g.hasNode(edge.target)) continue;
-    g.setEdge(edge.source, edge.target, { width: Math.min(150, Math.max(55, edge.label.length * 7)), height: 34, labelpos: 'c' }, edge.id);
+    g.setEdge(edge.source, edge.target, { width: Math.min(260, Math.max(110, edge.label.length * 13)), height: 65, labelpos: 'c' }, edge.id);
   }
   dagre.layout(g);
   return { nodes: (graph.nodes || []).map(node => ({ ...node, x: g.node(node.id).x - W / 2, y: g.node(node.id).y - H / 2 })), edges: (graph.edges || []).map(edge => ({ ...edge, route: g.edge({v:edge.source,w:edge.target,name:edge.id}) })) };
 }
+function orthogonal(points) {
+  const routed = [points[0]];
+  for (const next of points.slice(1)) {
+    const previous = routed.at(-1);
+    if (Math.abs(previous.x - next.x) > 1 && Math.abs(previous.y - next.y) > 1) routed.push({x: next.x, y: previous.y});
+    routed.push(next);
+  }
+  return routed.filter((p,i,a) => i === 0 || Math.abs(p.x-a[i-1].x) > 0.1 || Math.abs(p.y-a[i-1].y) > 0.1);
+}
 export function skeletonForGraph(graph) {
   if (!graph?.nodes?.length) return [];
-  const laid = layoutGraph(graph);
-  const result = [];
-  const common = { strokeColor: '#64748b', strokeWidth: 1.4, roughness: 0, fillStyle: 'solid' };
-  // Routed edges are behind cards; labels occupy reserved gaps between ranks.
+  const laid = layoutGraph(graph), result = [];
+  const common = {strokeColor:'#252525',strokeWidth:2.2,roughness:0.65,fillStyle:'solid'};
+  const occupiedLabels = [];
+  function labelPosition(x,y,width,height) {
+    const obstacles = [...laid.nodes.map(n=>({x:n.x-8,y:n.y-8,width:W+24,height:H+105})),...occupiedLabels];
+    const intersects = a => obstacles.some(b=>a.x < b.x+b.width && a.x+a.width>b.x && a.y<b.y+b.height && a.y+a.height>b.y);
+    for (const [dx,dy] of [[0,0],[35,0],[-35,0],[70,0],[-70,0],[0,-40],[0,40],[35,-40],[35,40]]) {
+      const rect={x:x-width/2+dx,y:y-height/2+dy,width,height};
+      if (!intersects(rect)) { occupiedLabels.push(rect); return rect; }
+    }
+    const rect={x:x-width/2,y:y-height/2,width,height};occupiedLabels.push(rect);return rect;
+  }
   for (const edge of laid.edges) {
     if (!edge.route) continue;
-    const route = edge.route, first = route.points[0], last = route.points.at(-1);
-    result.push({ ...common, id: edge.id, type:'arrow', x:first.x,y:first.y,width:last.x-first.x,height:last.y-first.y,
-      points:route.points.map(p => [p.x-first.x,p.y-first.y]), endArrowhead:'arrow', roundness:{type:2},
-      start:{id:edge.source},end:{id:edge.target}, customData:{codexEdgeID:edge.id} });
-    if (edge.label) result.push({id:`${edge.id}-label`,type:'text',x:route.x-route.width/2,y:route.y-15,
-      text:wrap(edge.label,21,2),fontFamily:2,fontSize:14,textAlign:'center',strokeColor:'#475569',groupIds:[edge.id+'-group']});
+    const route = edge.route, points = orthogonal(route.points), first = points[0], last = points.at(-1);
+    result.push({...common,id:edge.id,type:'arrow',x:first.x,y:first.y,width:last.x-first.x,height:last.y-first.y,
+      points:points.map(p=>[p.x-first.x,p.y-first.y]),endArrowhead:'arrow',roundness:null,
+      start:{id:edge.source},end:{id:edge.target},customData:{codexEdgeID:edge.id}});
+    if (edge.label) {
+      const label = wrap(edge.label,18,3), width = Math.min(230,Math.max(100,...label.split('\n').map(l=>l.length*13))), height = label.split('\n').length*27+8;
+      const position = labelPosition(route.x,route.y,width,height);
+      result.push({id:`${edge.id}-label-bg`,type:'rectangle',x:position.x-5,y:position.y-2,width:width+10,height:height+4,backgroundColor:'#ffffff',strokeColor:'transparent',roughness:0,fillStyle:'solid'});
+      result.push({id:`${edge.id}-label`,type:'text',x:position.x,y:position.y,text:label,fontFamily:1,fontSize:22,textAlign:'center',strokeColor:'#252525'});
+    }
   }
   for (const node of laid.nodes) {
-    const service = serviceFor(node), groupIds = [node.id+'-group'];
-    const customData = {codexNodeID:node.id, title:node.title, service:node.service, responsibilities:node.detail};
-    result.push({...common,id:node.id,type:'rectangle',x:node.x,y:node.y,width:W,height:H,roundness:{type:3},backgroundColor:'#ffffff',strokeColor:'#cbd5e1',groupIds,customData});
-    result.push({id:`${node.id}-icon`,type:'image',x:node.x+17,y:node.y+44,width:48,height:48,fileId:service.file.id,status:'saved',scale:[1,1],groupIds,customData});
-    result.push({id:`${node.id}-title`,type:'text',x:node.x+79,y:node.y+23,text:wrap(node.title,17,3),fontFamily:2,fontSize:19,strokeColor:'#172b4d',groupIds,customData});
-    result.push({id:`${node.id}-service`,type:'text',x:node.x+79,y:node.y+106,text:wrap(service.name,21,1),fontFamily:2,fontSize:14,strokeColor:'#64748b',groupIds,customData});
+    const service=serviceFor(node),groupIds=[node.id+'-group'];
+    const customData={codexNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail};
+    const client = service.key==='client';
+    result.push({...common,id:node.id,type:client?'ellipse':'rectangle',x:node.x,y:node.y,width:W,height:H,
+      roundness:client?null:{type:3},backgroundColor:'#a5d8ff',groupIds,customData,
+      label:{text:wrap(node.title,18,3),fontFamily:1,fontSize:30,textAlign:'center',verticalAlign:'middle'}});
+    // Product badges sit on the perimeter like the supplied whiteboard reference.
+    if (!client) {
+      result.push({id:`${node.id}-icon-frame`,type:'rectangle',x:node.x+W-65,y:node.y+H-24,width:68,height:68,
+        strokeColor:'#252525',strokeWidth:1.3,backgroundColor:'#ffffff',roughness:0,fillStyle:'solid',groupIds,customData});
+      result.push({id:`${node.id}-icon`,type:'image',x:node.x+W-61,y:node.y+H-20,width:60,height:60,fileId:service.file.id,status:'saved',scale:[1,1],groupIds,customData});
+      result.push({id:`${node.id}-service`,type:'text',x:node.x+W-160,y:node.y+H+52,text:wrap(service.name,24,2),fontFamily:1,fontSize:20,strokeColor:'#252525',groupIds,customData});
+    }
   }
-  result.push({id:'gemini-title',type:'text',x:35,y:15,text:wrap(graph.title,48,2),fontFamily:2,fontSize:24,strokeColor:'#172b4d'});
+  const header={...common,strokeColor:'#666666',strokeStyle:'dashed',backgroundColor:'transparent',roundness:{type:3}};
+  result.push({...header,id:'gemini-task',type:'rectangle',x:55,y:25,width:555,height:headerHeight(graph),groupIds:['task-header']});
+  result.push({id:'gemini-task-text',type:'text',x:80,y:60,text:'Task: '+wrap(graph.title,30,3),fontFamily:1,fontSize:27,strokeColor:'#666666',groupIds:['task-header']});
+  const constraints=(graph.constraints||[]).slice(0,4);
+  const constraintText=constraints.length?'Constraints:\n'+constraints.map(t=>'• '+wrap(t,37,2)).join('\n'):'Constraints:\nNot specified yet';
+  result.push({...header,id:'gemini-constraints',type:'rectangle',x:650,y:25,width:590,height:headerHeight(graph),groupIds:['constraints-header']});
+  result.push({id:'gemini-constraints-text',type:'text',x:675,y:48,text:constraintText,fontFamily:1,fontSize:22,strokeColor:'#666666',groupIds:['constraints-header']});
+  let noteY = Math.max(...laid.nodes.map(n=>n.y+H))+170;
+  for (const [index,note] of (graph.notes||[]).entries()) {
+    const node=laid.nodes.find(n=>n.id===note.nodeID); if(!node)continue;
+    result.push({...common,id:`gemini-note-${index}`,type:'rectangle',x:55+index*330,y:noteY,width:280,height:140,
+      backgroundColor:'#f8c2d5',strokeWidth:1.8,roughness:1.1,
+      label:{text:wrap(note.text,23,4),fontFamily:1,fontSize:22,textAlign:'center'},customData:{noteFor:note.nodeID}});
+  }
   return result;
 }
 export function safeAppState(state) {

@@ -22,6 +22,20 @@ final class ArchitectureTests: XCTestCase {
         XCTAssertFalse(graph.edges.contains { $0.source == "compute" || $0.target == "compute" })
         XCTAssertNoThrow(try graph.validated())
     }
+    func testDiagramAnnotationsAndOlderSavedGraphs() throws {
+        let old = try JSONDecoder().decode(Architecture.self, from: Data(#"{"title":"Old graph","nodes":[],"edges":[]}"#.utf8))
+        XCTAssertNil(old.constraints); XCTAssertNil(old.notes)
+        var graph = Architecture.example
+        graph.constraints = ["MVP web app"]
+        graph.notes = [try JSONDecoder().decode(DiagramNote.self, from: Data(#"{"nodeID":"client","text":"Clarify the supported platforms"}"#.utf8))]
+        XCTAssertEqual(try JSONDecoder().decode(Architecture.self, from: JSONEncoder().encode(graph)), graph)
+        XCTAssertNoThrow(try graph.validated())
+        let validNotes = graph.notes
+        graph.notes = [try JSONDecoder().decode(DiagramNote.self, from: Data(#"{"nodeID":"missing","text":"Unknown component"}"#.utf8))]
+        XCTAssertThrowsError(try graph.validated())
+        graph.notes = validNotes; graph.removeNode("client")
+        XCTAssertTrue(graph.notes?.isEmpty == true); XCTAssertNoThrow(try graph.validated())
+    }
     func testReplyValidation() throws {
         let reply = try ModelReply.decode("```json\n{\"text\":\"Hello\",\"diagram\":null}\n```")
         XCTAssertEqual(reply.text, "Hello")
