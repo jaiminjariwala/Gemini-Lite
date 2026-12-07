@@ -131,3 +131,7 @@ Chat history appears only after a user prompt is sent. Opening New chat, typing 
 ## Development status
 
 Source project and local builds; no notarized public download is currently provided. The earlier native prototype storage and Keychain identifiers are retained for compatibility. The hosted account sign-in service currently reuses the existing authentication backend; AI requests go directly to Gemini.
+
+## Diagram presentation
+
+New proposals start with a small overview and explicit assumptions, then expand a chosen subsystem in follow-up conversation. Generated layouts use Dagre spacing and routed connections rather than trusting model coordinates. Recognized AWS products use bundled AWS architecture icons, with generic symbols for logical services. Select a component to read its purpose and tradeoff. Large graphs open at a readable zoom and can be panned; inline previews fit the full graph. Existing edited scenes retain their layout. The app currently uses light mode.

@@ -31,7 +31,7 @@ struct WorkspaceView: View {
     @State private var sidebarVisible = true
     @State private var workspaceVisible = true
     @State private var dictationOriginal = ""
-    @State private var darkMode = false
+    private let darkMode = false
     @StateObject private var speech = SpeechInput()
     @State private var dropTargeted = false
     @State private var composerHeight: CGFloat = 32
@@ -64,11 +64,9 @@ struct WorkspaceView: View {
                                 }.buttonStyle(.plain)
                             }
                             Spacer(minLength: 0)
-                            ChromeButton(symbol: darkMode ? "sun.max" : "moon", help: "Switch appearance") { darkMode.toggle() }
                             ChromeButton(symbol: "sidebar.right", help: "Hide workspace", active: true) { workspaceVisible = false }
                         }.padding(.horizontal, 5).frame(width: projectWidth - 0.25)
                     } else {
-                        ChromeButton(symbol: darkMode ? "sun.max" : "moon", help: "Switch appearance") { darkMode.toggle() }
                         ChromeButton(symbol: "sidebar.right", help: "Show workspace") { workspaceVisible = true }
                     }
                 }.frame(height: 38)
