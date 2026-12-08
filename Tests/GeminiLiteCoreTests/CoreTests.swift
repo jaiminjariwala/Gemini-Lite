@@ -255,3 +255,46 @@ final class MultipleDiagramTests: XCTestCase {
         XCTAssertThrowsError(try graph.validated())
     }
 }
+
+final class MessageDeletionTests: XCTestCase {
+    func testDeletingMiddleExchangePreservesNeighborsAndLaterContext() throws {
+        let first = ChatTurn(role: "user", text: "Weather in London"), firstReply = ChatTurn(role: "assistant", text: "Forecast")
+        let mistaken = ChatTurn(role: "user", text: "Wrong chat")
+        var reply = ChatTurn(role: "assistant", text: "Unrelated answer", diagram: .example)
+        var artifact = DiagramArtifact(diagram: .example)
+        artifact.scene = try ExcalidrawScene(json: #"{"elements":[],"renderVersion":10}"#)
+        reply.diagrams = [artifact]
+        let followup = ChatTurn(role: "user", text: "Weather tomorrow"), followupReply = ChatTurn(role: "assistant", text: "Tomorrow's forecast")
+        var turns = [first, firstReply, mistaken, reply, followup, followupReply]
+        let removed = turns.removeExchange(startingAt: mistaken.id)
+        XCTAssertEqual(removed.map(\.id), [mistaken.id, reply.id])
+        XCTAssertEqual(removed.flatMap(\.diagramArtifacts).map(\.id), [artifact.id])
+        XCTAssertEqual(turns.map(\.id), [first.id, firstReply.id, followup.id, followupReply.id])
+        let restored = try JSONDecoder().decode([ChatTurn].self, from: JSONEncoder().encode(turns))
+        XCTAssertEqual(restored.map(\.id), turns.map(\.id))
+        XCTAssertFalse(restored.contains { $0.id == mistaken.id || $0.id == reply.id })
+    }
+    func testDeletingFirstAndLastExchanges() {
+        let first = ChatTurn(role: "user", text: "First"), answer = ChatTurn(role: "assistant", text: "Answer")
+        let last = ChatTurn(role: "user", text: "Last"), lastAnswer = ChatTurn(role: "assistant", text: "Last answer")
+        var turns = [first, answer, last, lastAnswer]
+        turns.removeExchange(startingAt: first.id)
+        XCTAssertEqual(turns.map(\.id), [last.id, lastAnswer.id])
+        turns.removeExchange(startingAt: last.id)
+        XCTAssertTrue(turns.isEmpty)
+    }
+    func testUnansweredPromptAndMultipleResponseTurns() {
+        let prompt = ChatTurn(role: "user", text: "Question"), answer = ChatTurn(role: "assistant", text: "Answer"), extra = ChatTurn(role: "assistant", text: "Extra"), unanswered = ChatTurn(role: "user", text: "Waiting")
+        var turns = [prompt, answer, extra, unanswered]
+        XCTAssertEqual(turns.removeExchange(startingAt: prompt.id).map(\.id), [prompt.id, answer.id, extra.id])
+        XCTAssertEqual(turns.removeExchange(startingAt: unanswered.id).map(\.id), [unanswered.id])
+        XCTAssertTrue(turns.isEmpty)
+    }
+    func testUnknownOrAssistantIDDoesNotDeleteAnything() {
+        let prompt = ChatTurn(role: "user", text: "Question"), answer = ChatTurn(role: "assistant", text: "Answer")
+        var turns = [prompt, answer]
+        XCTAssertTrue(turns.removeExchange(startingAt: UUID()).isEmpty)
+        XCTAssertTrue(turns.removeExchange(startingAt: answer.id).isEmpty)
+        XCTAssertEqual(turns.map(\.id), [prompt.id, answer.id])
+    }
+}

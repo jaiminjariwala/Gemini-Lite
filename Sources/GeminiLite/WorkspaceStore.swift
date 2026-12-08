@@ -156,6 +156,23 @@ enum Credentials {
         }
         persist()
     }
+    func deleteMessage(_ userTurnID: UUID) {
+        guard !isSending else { return }
+        let removed = turns.removeExchange(startingAt: userTurnID)
+        guard !removed.isEmpty else { return }
+        pendingConnectionSend = nil
+        // Invalidate a pending canvas switch so a removed response cannot reopen.
+        diagramOpenRequest = UUID()
+        let removedDiagrams = Set(removed.flatMap(\.diagramArtifacts).map(\.id))
+        if let activeProposalID, removedDiagrams.contains(activeProposalID) {
+            self.activeProposalID = nil; canvasScene = nil; graph = Architecture(); canvasRevision += 1
+            if pane == "Architecture" { workspaceVisible = false }
+        }
+        if let index = conversations.firstIndex(where: { $0.id == activeID }) {
+            conversations[index].title = turns.first(where: { $0.role == "user" }).map { String($0.text.prefix(55)) } ?? "New chat"
+        }
+        persist()
+    }
     private func resetContext() { chatPresentationID = UUID(); workspaceVisible = false; pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
     func apply(_ proposal: Architecture) {
         do { _ = try proposal.validated(); graph = proposal; canvasScene = nil; canvasRevision += 1; activeProposalID = nil; pane = "Architecture"; scheduleSave() } catch { self.error = error.localizedDescription }

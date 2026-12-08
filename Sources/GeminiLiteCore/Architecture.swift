@@ -160,6 +160,18 @@ public struct ChatTurn: Codable, Identifiable, Sendable {
     }
     public init(role: String, text: String, diagram: Architecture? = nil) { self.role = role; self.text = text; self.diagram = diagram }
 }
+extension Array where Element == ChatTurn {
+    /// Remove one prompt and its response turns, stopping before the next prompt.
+    /// Response-owned weather snapshots, diagrams and saved scenes leave with it.
+    @discardableResult
+    public mutating func removeExchange(startingAt userTurnID: UUID) -> [ChatTurn] {
+        guard let start = firstIndex(where: { $0.id == userTurnID }), self[start].role == "user" else { return [] }
+        let end = self[(start + 1)...].firstIndex(where: { $0.role == "user" }) ?? endIndex
+        let removed = Array(self[start..<end])
+        removeSubrange(start..<end)
+        return removed
+    }
+}
 public struct ModelReply: Codable, Sendable {
     public var diagrams: [Architecture]? = nil
     public var allDiagrams: [Architecture] { if let diagrams, !diagrams.isEmpty { return diagrams }; return diagram.map { [$0] } ?? [] }

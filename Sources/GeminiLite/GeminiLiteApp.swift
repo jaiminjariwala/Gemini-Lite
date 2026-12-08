@@ -174,7 +174,12 @@ struct WorkspaceView: View {
                                         if let files = turn.attachments, !files.isEmpty {
                                             ForEach(files) { file in Label(file.name, systemImage: file.kind == "image" ? "photo" : "doc.text").font(.ui(size: 11)).foregroundStyle(.secondary) }
                                         }
-                                        HStack { Spacer(minLength: 30); Text(turn.text).font(.ui(size: 13)).padding(14).background(Design.subtle, in: RoundedRectangle(cornerRadius: 14)).textSelection(.enabled) }
+                                        HStack { Spacer(minLength: 30); Text(turn.text).font(.ui(size: 13)).padding(14).background(Design.subtle, in: RoundedRectangle(cornerRadius: 14)).textSelection(.enabled)
+                                            .contextMenu {
+                                                Button(role: .destructive) { store.deleteMessage(turn.id) } label: { Label("Delete", systemImage: "trash") }
+                                                    .disabled(store.isSending)
+                                                    .help("Delete this message and its response")
+                                            } }
                                     }.frame(maxWidth: .infinity, alignment: .trailing)
                                 } else {
                                     if let weather = turn.weather, !weather.days.isEmpty { WeatherCard(snapshot: weather) }
@@ -199,8 +204,8 @@ struct WorkspaceView: View {
                     guard !Task.isCancelled else { return }
                     proxy.scrollTo("bottom", anchor: .bottom)
                 }
-                .onChange(of: store.turns.count) { _, _ in
-                    proxy.scrollTo("bottom", anchor: .bottom)
+                .onChange(of: store.turns.count) { previous, current in
+                    if current > previous { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }
             .id(store.chatPresentationID)
