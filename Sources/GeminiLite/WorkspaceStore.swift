@@ -41,6 +41,7 @@ enum Credentials {
     @Published var conversations: [Conversation] = []
     @Published var activeID: UUID?
     @Published var turns: [ChatTurn] = []
+    @Published private(set) var chatPresentationID = UUID()
     @Published var graph = Architecture()
     @Published private(set) var activeProposalID: UUID?
     @Published var canvasScene: ExcalidrawScene?
@@ -155,7 +156,7 @@ enum Credentials {
         }
         persist()
     }
-    private func resetContext() { workspaceVisible = false; pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
+    private func resetContext() { chatPresentationID = UUID(); workspaceVisible = false; pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
     func apply(_ proposal: Architecture) {
         do { _ = try proposal.validated(); graph = proposal; canvasScene = nil; canvasRevision += 1; activeProposalID = nil; pane = "Architecture"; scheduleSave() } catch { self.error = error.localizedDescription }
     }

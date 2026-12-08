@@ -163,7 +163,10 @@ struct WorkspaceView: View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(alignment: .leading, spacing: 24) {
+                    // Weather cards have variable heights and native video views.
+                    // Measure the complete conversation so restored scroll offsets
+                    // cannot land beyond an estimated lazy content height.
+                    VStack(alignment: .leading, spacing: 24) {
                         ForEach(store.turns) { turn in
                             VStack(alignment: .leading, spacing: 14) {
                                 if turn.role == "user" {
@@ -189,8 +192,18 @@ struct WorkspaceView: View {
                         if store.isSending { HStack(spacing: 9) { ProgressView().controlSize(.small); Text("Thinking…").font(.ui(size: 12)).foregroundStyle(.secondary) } }
                         Color.clear.frame(height: 1).id("bottom")
                     }.padding(.horizontal, 14).padding(.vertical, 8)
-                }.onChange(of: store.turns.count) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) } }
+                }
+                .defaultScrollAnchor(.bottom)
+                .task {
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
+                .onChange(of: store.turns.count) { _, _ in
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
             }
+            .id(store.chatPresentationID)
             if !store.attachments.isEmpty || store.projectAttachedToComposer {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -268,12 +281,12 @@ struct WorkspaceView: View {
                     } label: { Image(systemName: speech.busy ? "stop.circle" : "mic").font(.system(size: 16)).foregroundStyle(speech.busy ? Color.red : Design.muted).frame(width: 26, height: 32) }.buttonStyle(.plain).disabled(store.isSending).help("Dictate a message").accessibilityLabel(speech.busy ? "Stop dictation" : "Start dictation")
                     }
                     if store.isSending {
-                        Button { store.cancel() } label: { Image(systemName: "stop.fill").font(.ui(size: 11)).frame(width: 27, height: 27).background(Color.primary.opacity(0.08), in: Circle()) }.buttonStyle(.plain)
+                        Button { store.cancel() } label: { Image(systemName: "stop.fill").font(.ui(size: 11)).frame(width: 32, height: 32).background(Color.primary.opacity(0.08), in: Circle()) }.buttonStyle(.plain)
                     } else {
                         Button { store.send() } label: { Image(systemName: "arrow.up") }.buttonStyle(SendButtonStyle()).disabled((store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && store.attachments.isEmpty) || speech.busy || store.isReadingAttachments).accessibilityLabel("Send message")
                     }
                 }
-            }.padding(.horizontal, 12).padding(.vertical, 6).background(Design.background, in: RoundedRectangle(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).stroke(Design.adaptive(light: 0xdedee3, dark: 0x3c3c43), lineWidth: 1)).padding(.horizontal, 14).padding(.bottom, 12)
+            }.padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 6).background(Design.background, in: RoundedRectangle(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).stroke(Design.adaptive(light: 0xdedee3, dark: 0x3c3c43), lineWidth: 1)).padding(.horizontal, 14).padding(.bottom, 12)
         }
         .overlay { if dropTargeted { RoundedRectangle(cornerRadius: 16).stroke(Color.accentColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5])).padding(6).allowsHitTesting(false) } }
         .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted) { providers in

@@ -73,7 +73,7 @@ struct WeatherCard: View {
                         }
                         if hours.isEmpty { Text("Hourly forecast unavailable").font(.ui(size: 13)).foregroundStyle(.secondary) }
                     }
-                }
+                }.frame(height: 106)
             }.padding(18).padding(.bottom, 170)
                 .background(alignment: .bottom) {
                     illustration.frame(height: 190)
@@ -122,6 +122,7 @@ struct WeatherCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 17))
         .overlay(RoundedRectangle(cornerRadius: 17).stroke(Design.border, lineWidth: 0.8))
         .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain).accessibilityLabel("Weather for \(snapshot.location)")
         .help("Forecast: Open-Meteo. Illustration: Oddfellows × Google. Fetched \(date(snapshot.fetchedAt, "MMM d, h:mm a")).")
     }
