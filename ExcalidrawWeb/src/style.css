@@ -20,3 +20,8 @@ html:has(.service-detail) .excalidraw .App-menu_top__left { visibility:hidden; }
 html:has(.flow-player) .excalidraw .App-menu_top__left{visibility:hidden;}
 
 .arrange-diagram{position:absolute;bottom:62px;right:18px;z-index:8;background:white;border:1px solid #dedee3;border-radius:8px;padding:7px 12px;color:#333;font:12px -apple-system,sans-serif;cursor:pointer;}
+
+.service-selection-ring {position:absolute;z-index:8;pointer-events:none;border:2px solid #6f67c9;border-radius:7px;box-sizing:border-box;box-shadow:0 0 0 2px #ffffffb8;}
+.service-detail {display:flex;flex-direction:column;overflow:hidden;}
+.service-detail header {flex-shrink:0;}
+.service-detail-scroll {min-height:0;flex:0 1 auto;}

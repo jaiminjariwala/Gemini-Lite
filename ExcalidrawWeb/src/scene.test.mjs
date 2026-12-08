@@ -36,12 +36,12 @@ test('whiteboard presentation matches the reference vocabulary',async()=>{
  assert.equal(elements.find(e=>e.id==='client').type,'ellipse');
  assert.equal(elements.find(e=>e.id==='storage').backgroundColor,'transparent');
  assert.equal(elements.find(e=>e.id==='storage').strokeColor,'transparent');
- assert.equal(elements.find(e=>e.id==='catalog').backgroundColor,'#a5d8ff');
+ assert.equal(elements.find(e=>e.id==='catalog').backgroundColor,'#b4d7f7');
  assert.ok(!elements.some(e=>e.id.endsWith('-label-bg')));
  assert.equal(elements.find(e=>e.id==='catalog').label.fontFamily,1);
  assert.equal(elements.find(e=>e.id==='gemini-task').strokeStyle,'dashed');
  assert.ok(elements.find(e=>e.id==='gemini-constraints-text').text.includes('MVP web app'));
- assert.equal(elements.find(e=>e.id==='gemini-note-0').backgroundColor,'#f8c2d5');
+ assert.equal(elements.find(e=>e.id==='gemini-note-0').backgroundColor,'#efd2df');
  // The router supplies orthogonal segments; rendering fillets their corners.
  const layout=await layoutGraph(annotated);
  for(const edge of layout.edges)for(let i=1;i<edge.route.points.length;i++){
@@ -87,7 +87,7 @@ test('nested Hub/Leaf groups contain their children with two straight opposing s
  }
  for(const edge of layout.edges){assert.equal(edge.route.points.length,2);assert.equal(edge.route.points[0].y,edge.route.points[1].y);}
  assert.equal(scene.find(e=>e.id==='hub-out').type,'ellipse');
- assert.equal(scene.find(e=>e.id==='hub').backgroundColor,'#ffc9c9');
+ assert.equal(scene.find(e=>e.id==='hub').backgroundColor,'#f5f7f9');
  assert.ok(scene.findIndex(e=>e.id==='hub')<scene.findIndex(e=>e.id==='hub-out'));
 });
 
@@ -127,3 +127,13 @@ test('converging arrows have separated tips and a readable final approach',async
  const scene=await skeletonForGraph({title:'Elbow',nodes:[{id:'a',title:'A',service:'Client'},{id:'b',title:'B',service:'Server'}],edges:[{id:'ab',source:'a',target:'b'}]});
  const arrow=scene.find(e=>e.id==='ab');assert.equal(arrow.roundness,null);assert.equal(arrow.roughness,0);
  });
+
+test('wireframes preserve explicit screen positions and use editable neutral controls',async()=>{
+ const graph={title:'Admin dashboard',presentation:'wireframe',nodes:[{id:'screen',title:'Dashboard',service:'',x:20,y:40,width:1000,height:700},{id:'search',title:'Search users',service:'Search field',x:300,y:70,width:500,height:50}],edges:[]};
+ const elements=await skeletonForGraph(graph);
+ const screen=elements.find(e=>e.id==='screen'),search=elements.find(e=>e.id==='search');
+ assert.equal(screen.x,20);assert.equal(search.x,300);assert.equal(search.y-screen.y,30);
+ assert.equal(search.width,500);assert.equal(search.backgroundColor,'#ffffff');
+ assert.equal(elements.some(e=>e.type==='image'),false);
+ assert.equal(elements.find(e=>e.id==='search-content').fontSize,22);
+});

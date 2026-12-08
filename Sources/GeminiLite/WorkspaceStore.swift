@@ -47,7 +47,9 @@ enum Credentials {
     @Published var canvasRevision = 0
     var canvasFlusher: (@MainActor () async throws -> ExcalidrawScene?)?
     @Published var connection = CloudConnection()
-    var sessionToken = ""
+    @Published var sessionToken = ""
+    @Published private(set) var isRestoringCredential = false
+    private var credentialStartupTask: Task<Void, Never>?
     @Published var projectAttachedToComposer = false
     @Published var project: ProjectSnapshot?
     @Published var selectedFiles: Set<String> = []
@@ -66,6 +68,7 @@ enum Credentials {
     @Published var workspaceVisible = false
     private var requestTask: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
+    private var diagramOpenRequest = UUID()
     private var didRestoreLaunchDraft = false
     private let saveURL: URL
     init() {
@@ -76,11 +79,22 @@ enum Credentials {
             if let active = conversations.first(where: { $0.id == state.activeID }) ?? conversations.first { activeID = active.id; turns = active.turns; graph = active.graph; activeProposalID = active.activeProposalID; canvasScene = active.canvasScene }
         }
         if conversations.isEmpty { newChat() }
+        credentialStartupTask = Task { [weak self] in await self?.restoreSavedCredential() }
         if CommandLine.arguments.contains("--connection") { showSettings = true }
         if CommandLine.arguments.contains("--preview") {
             // Explicit preview mode uses a local sample, never a simulated cloud response.
             graph = .example; turns = [.init(role: "assistant", text: "Example architecture · edit any service, connect nodes, or import your project to explore its deployment options.", diagram: .example)]
         }
+    }
+    func restoreSavedCredential(interactive: Bool = false) async {
+        guard sessionToken.isEmpty, !host.isEmpty else { return }
+        let savedHost = host
+        isRestoringCredential = true
+        defer { isRestoringCredential = false }
+        let saved = await Task.detached { Credentials.read(host: savedHost, allowInteraction: interactive) }.value
+        // A connection may have changed while macOS was unlocking Keychain.
+        guard host == savedHost, sessionToken.isEmpty else { return }
+        sessionToken = saved
     }
     func restoreLaunchDraft() {
         guard !didRestoreLaunchDraft else { return }
@@ -109,6 +123,7 @@ enum Credentials {
     var selectedSource: String { project?.context(selected: selectedFiles) ?? "" }
     func persist() {
         guard !CommandLine.arguments.contains("--preview") else { return }
+        storeActiveDiagramScene()
         if let index = conversations.firstIndex(where: { $0.id == activeID }) { conversations[index].turns = turns; conversations[index].graph = graph; conversations[index].activeProposalID = activeProposalID; conversations[index].canvasScene = canvasScene }
         do {
             try FileManager.default.createDirectory(at: saveURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -144,18 +159,50 @@ enum Credentials {
     func apply(_ proposal: Architecture) {
         do { _ = try proposal.validated(); graph = proposal; canvasScene = nil; canvasRevision += 1; activeProposalID = nil; pane = "Architecture"; scheduleSave() } catch { self.error = error.localizedDescription }
     }
-    func openDiagram(_ diagram: Architecture, proposalID: UUID) {
-        if activeProposalID != proposalID { apply(diagram); activeProposalID = proposalID }
-        pane = "Architecture"; workspaceVisible = true; scheduleSave()
+    private func storeActiveDiagramScene() {
+        guard let id = activeProposalID, let scene = canvasScene else { return }
+        for i in turns.indices {
+            if let j = turns[i].diagrams?.firstIndex(where: { $0.id == id }) { turns[i].diagrams?[j].scene = scene; return }
+            if turns[i].id == id, turns[i].diagram != nil { turns[i].diagramScene = scene; return }
+        }
     }
-    func cacheThumbnail(_ png: String, turnID: UUID) {
-        guard png.hasPrefix("data:image/png;base64,"), png.utf8.count < 3_000_000,
-              let i = turns.firstIndex(where: { $0.id == turnID }), (turns[i].previewPNG != png || turns[i].previewStyleVersion != 9) else { return }
-        turns[i].previewPNG = png; turns[i].previewStyleVersion = 9; scheduleSave()
+    func openDiagram(_ diagram: Architecture, proposalID: UUID) {
+        let request = UUID(), chatID = activeID
+        diagramOpenRequest = request
+        Task {
+            if activeProposalID != proposalID {
+                let revision = canvasRevision
+                if let flush = canvasFlusher {
+                    do {
+                        let latest = try await flush()
+                        guard diagramOpenRequest == request, activeID == chatID, canvasRevision == revision else { return }
+                        if let latest { canvasScene = latest }
+                    } catch { self.error = "Could not save the current canvas before switching: \(error.localizedDescription)"; return }
+                }
+                guard diagramOpenRequest == request, activeID == chatID else { return }
+                storeActiveDiagramScene()
+                let saved = turns.flatMap(\.diagramArtifacts).first { $0.id == proposalID }?.scene
+                apply(diagram); activeProposalID = proposalID; canvasScene = saved
+            }
+            pane = "Architecture"; workspaceVisible = true; scheduleSave()
+        }
+    }
+    func cacheThumbnail(_ png: String, proposalID: UUID) {
+        guard png.hasPrefix("data:image/png;base64,"), png.utf8.count < 3_000_000 else { return }
+        for i in turns.indices {
+            if let j = turns[i].diagrams?.firstIndex(where: { $0.id == proposalID }) {
+                guard turns[i].diagrams?[j].previewPNG != png || turns[i].diagrams?[j].previewStyleVersion != 10 else { return }
+                turns[i].diagrams?[j].previewPNG = png; turns[i].diagrams?[j].previewStyleVersion = 10; scheduleSave(); return
+            }
+            if turns[i].id == proposalID {
+                guard turns[i].previewPNG != png || turns[i].previewStyleVersion != 10 else { return }
+                turns[i].previewPNG = png; turns[i].previewStyleVersion = 10; scheduleSave(); return
+            }
+        }
     }
     func receiveScene(_ scene: ExcalidrawScene, revision: Int) {
         guard revision == canvasRevision, canvasScene != scene else { return }
-        canvasScene = scene; scheduleSave()
+        canvasScene = scene; storeActiveDiagramScene(); scheduleSave()
     }
     func importFolder(showReview: Bool = true) {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
@@ -229,8 +276,17 @@ enum Credentials {
         guard (!text.isEmpty || !attachments.isEmpty), !isSending, !isReadingAttachments else { return }
         let token = sessionToken
         guard !token.isEmpty else {
+            guard pendingConnectionSend == nil else { return }
             pendingConnectionSend = (activeID, draft, attachments.map(\.id))
-            showSettings = true
+            Task { [weak self] in
+                guard let self else { return }
+                await credentialStartupTask?.value
+                if sessionToken.isEmpty { await restoreSavedCredential(interactive: true) }
+                guard let pending = pendingConnectionSend else { return }
+                guard pending.chatID == activeID, pending.draft == draft, pending.files == attachments.map(\.id) else { pendingConnectionSend = nil; return }
+                if sessionToken.isEmpty { showSettings = true }
+                else { resumePendingConnectionSend() }
+            }
             return
         }
         pendingConnectionSend = nil
@@ -248,9 +304,10 @@ enum Credentials {
                 if let flush = canvasFlusher, let latest = try await flush() { canvasScene = latest }
                 let reply = try await CloudClient.complete(connection: config, token: token, turns: sentTurns, context: sentContext, diagram: sentGraph, canvasScene: canvasScene?.modelContext, attachments: sentAttachments)
                 try Task.checkCancellation()
-                var assistant = ChatTurn(role: "assistant", text: reply.text, diagram: reply.diagram)
+                var assistant = ChatTurn(role: "assistant", text: reply.text)
+                if !reply.allDiagrams.isEmpty { assistant.diagrams = reply.allDiagrams.map { DiagramArtifact(diagram: $0) } }
                 if let weatherRequest = reply.weatherRequest {
-                    assistant.diagram = nil
+                    assistant.diagram = nil; assistant.diagrams = nil
                     do {
                         var weather = try await WeatherClient.fetch(weatherRequest)
                         weather.presentation = WeatherPresentation.requested(for: prompt)
@@ -263,8 +320,8 @@ enum Credentials {
                 try Task.checkCancellation()
                 turns.append(assistant)
                 // Open a first architecture response automatically, but preserve an existing edited canvas.
-                if let diagram = assistant.diagram {
-                    if graph.nodes.isEmpty && canvasScene == nil { openDiagram(diagram, proposalID: assistant.id) }
+                if let artifact = assistant.diagramArtifacts.first {
+                    if graph.nodes.isEmpty && canvasScene == nil { openDiagram(artifact.diagram, proposalID: artifact.id) }
                     else { pane = "Architecture"; workspaceVisible = true }
                 }
             } catch is CancellationError {

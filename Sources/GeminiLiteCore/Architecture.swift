@@ -10,6 +10,8 @@ public struct ServiceNode: Codable, Identifiable, Equatable, Sendable {
     public var parentID: String? = nil
     public var shape: String? = nil
     public var color: String? = nil
+    public var width: Double? = nil
+    public var height: Double? = nil
     public init(id: String = UUID().uuidString, title: String, service: String, detail: String = "", x: Double, y: Double, parentID: String? = nil, shape: String? = nil, color: String? = nil) {
         self.id = id; self.title = title; self.service = service; self.detail = detail; self.x = x; self.y = y; self.parentID = parentID; self.shape = shape; self.color = color
     }
@@ -49,6 +51,7 @@ public struct DiagramGroup: Codable, Identifiable, Equatable, Sendable {
     }
 }
 public struct Architecture: Codable, Equatable, Sendable {
+    public var presentation: String? = nil
     public var title: String
     public var nodes: [ServiceNode]
     public var constraints: [String]? = nil
@@ -61,6 +64,8 @@ public struct Architecture: Codable, Equatable, Sendable {
         self.title = title; self.nodes = nodes; self.edges = edges; self.constraints = constraints; self.notes = notes; self.flows = flows; self.groups = groups; self.direction = direction
     }
     public func validated() throws -> Architecture {
+        guard presentation == nil || ["architecture", "wireframe", "designSystem"].contains(presentation!) else { throw CoreError.invalidDiagram }
+        guard nodes.allSatisfy({ ($0.width == nil || ($0.width!.isFinite && (40...1600).contains($0.width!))) && ($0.height == nil || ($0.height!.isFinite && (30...1400).contains($0.height!))) }) else { throw CoreError.invalidDiagram }
         guard nodes.count <= 60, edges.count <= 120, title.count <= 200 else { throw CoreError.invalidDiagram }
         guard (constraints ?? []).count <= 6, (constraints ?? []).allSatisfy({ $0.count <= 160 }),
               (notes ?? []).count <= 4, (notes ?? []).allSatisfy({ note in note.text.count <= 160 && nodes.contains(where: { node in node.id == note.nodeID }) }) else { throw CoreError.invalidDiagram }
@@ -127,6 +132,14 @@ public enum CoreError: LocalizedError {
         }
     }
 }
+public struct DiagramArtifact: Codable, Identifiable, Sendable {
+    public var id: UUID
+    public var diagram: Architecture
+    public var scene: ExcalidrawScene?
+    public var previewPNG: String?
+    public var previewStyleVersion: Int?
+    public init(id: UUID = UUID(), diagram: Architecture) { self.id = id; self.diagram = diagram }
+}
 public struct ChatTurn: Codable, Identifiable, Sendable {
     public var id = UUID()
     public var role: String
@@ -136,9 +149,20 @@ public struct ChatTurn: Codable, Identifiable, Sendable {
     public var previewStyleVersion: Int?
     public var weather: WeatherSnapshot? = nil
     public var attachments: [AttachmentLabel]?
+    public var diagrams: [DiagramArtifact]? = nil
+    public var diagramScene: ExcalidrawScene? = nil
+    public var diagramArtifacts: [DiagramArtifact] {
+        if let diagrams, !diagrams.isEmpty { return diagrams }
+        guard let diagram else { return [] }
+        var artifact = DiagramArtifact(id: id, diagram: diagram)
+        artifact.scene = diagramScene; artifact.previewPNG = previewPNG; artifact.previewStyleVersion = previewStyleVersion
+        return [artifact]
+    }
     public init(role: String, text: String, diagram: Architecture? = nil) { self.role = role; self.text = text; self.diagram = diagram }
 }
 public struct ModelReply: Codable, Sendable {
+    public var diagrams: [Architecture]? = nil
+    public var allDiagrams: [Architecture] { if let diagrams, !diagrams.isEmpty { return diagrams }; return diagram.map { [$0] } ?? [] }
     public var text: String
     public var diagram: Architecture?
     public var weatherRequest: WeatherRequest? = nil
@@ -157,7 +181,9 @@ public struct ModelReply: Codable, Sendable {
         guard let data = clean.data(using: .utf8),
               let reply = try? JSONDecoder().decode(ModelReply.self, from: data),
               !reply.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CoreError.invalidResponse }
-        if let diagram = reply.diagram { _ = try diagram.validated() }
+        guard (reply.diagrams ?? []).count <= 4, !(reply.diagram != nil && !(reply.diagrams ?? []).isEmpty),
+              !(reply.weatherRequest != nil && !reply.allDiagrams.isEmpty) else { throw CoreError.invalidResponse }
+        for diagram in reply.allDiagrams { _ = try diagram.validated() }
         if let weather = reply.weatherRequest { _ = try weather.validated() }
         return reply
     }

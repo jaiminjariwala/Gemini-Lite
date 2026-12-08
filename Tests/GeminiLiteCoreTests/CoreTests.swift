@@ -224,3 +224,34 @@ final class AttachmentTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(ChatTurn.self, from: old).attachments)
     }
 }
+
+final class MultipleDiagramTests: XCTestCase {
+    func testMultipleViewsAndIndependentSavedScenes() throws {
+        var user = Architecture.example; user.title = "User flow"
+        var admin = Architecture.example; admin.title = "Admin flow"
+        var reply = ModelReply(text: "Two views", diagram: nil); reply.diagrams = [user, admin]
+        let decoded = try ModelReply.decode(String(decoding: JSONEncoder().encode(reply), as: UTF8.self))
+        XCTAssertEqual(decoded.allDiagrams.map(\.title), ["User flow", "Admin flow"])
+        var turn = ChatTurn(role: "assistant", text: decoded.text)
+        turn.diagrams = decoded.allDiagrams.map { DiagramArtifact(diagram: $0) }
+        turn.diagrams![0].scene = try ExcalidrawScene(json: #"{"elements":[],"renderVersion":10,"label":"edited user"}"#)
+        turn.diagrams![1].scene = try ExcalidrawScene(json: #"{"elements":[],"renderVersion":10,"label":"edited admin"}"#)
+        let saved = try JSONDecoder().decode(ChatTurn.self, from: JSONEncoder().encode(turn))
+        XCTAssertNotEqual(saved.diagramArtifacts[0].id, saved.diagramArtifacts[1].id)
+        XCTAssertTrue(saved.diagramArtifacts[0].scene!.json.contains("edited user"))
+        XCTAssertTrue(saved.diagramArtifacts[1].scene!.json.contains("edited admin"))
+        reply.diagrams = Array(repeating: user, count: 5)
+        XCTAssertThrowsError(try ModelReply.decode(String(decoding: JSONEncoder().encode(reply), as: UTF8.self)))
+        reply.diagrams = [user]; reply.diagram = admin
+        XCTAssertThrowsError(try ModelReply.decode(String(decoding: JSONEncoder().encode(reply), as: UTF8.self)))
+    }
+    func testLegacyProposalAndWireframeCompatibility() throws {
+        let legacy = try JSONDecoder().decode(ChatTurn.self, from: JSONEncoder().encode(ChatTurn(role: "assistant", text: "Old", diagram: .example)))
+        XCTAssertEqual(legacy.diagramArtifacts.first?.id, legacy.id)
+        var graph = Architecture.example; graph.presentation = "wireframe"
+        graph.nodes[0].width = 1000; graph.nodes[0].height = 700
+        XCTAssertNoThrow(try graph.validated())
+        graph.nodes[0].width = -1
+        XCTAssertThrowsError(try graph.validated())
+    }
+}

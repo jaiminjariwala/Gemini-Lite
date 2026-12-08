@@ -6,6 +6,7 @@ import './style.css';
 import { skeletonForGraph, safeAppState, filesForGraph } from './scene.mjs';
 import {upgradeServiceImages} from './icon-upgrade.mjs';
 import {editedGraph,managedElementIDs} from './arrange.mjs';
+import {restyleDiagram} from './diagram-style.mjs';
 import { FlowPlayer } from './FlowPlayer.jsx';
 import { placeServicePopover, selectedService } from './service-popover.mjs';
 
@@ -16,12 +17,13 @@ window.addEventListener('unhandledrejection', e => post({type:'error', message: 
 const toElements = async graph => convertToExcalidrawElements(await skeletonForGraph(graph), {regenerateIds:false});
 async function preview(elements, files = {}) {
   if (!elements.some(e => !e.isDeleted)) return null;
-  const overview=elements.filter(e=>!['gemini-task','gemini-task-text','gemini-constraints','gemini-constraints-text'].includes(e.id)&&!e.id.startsWith('gemini-note-')&&!e.customData?.noteFor&&!e.groupIds?.some(id=>id==='task-header'||id==='constraints-header')&&!e.containerId?.startsWith('gemini-note-'));
+  const noteIDs=new Set(elements.filter(e=>e.customData?.noteFor).map(e=>e.id));
+  const overview=elements.filter(e=>!noteIDs.has(e.id)&&!noteIDs.has(e.containerId)&&!['gemini-task','gemini-task-text','gemini-constraints','gemini-constraints-text'].includes(e.id)&&!e.id.startsWith('gemini-note-')&&!e.customData?.noteFor&&!e.groupIds?.some(id=>id==='task-header'||id==='constraints-header')&&!e.containerId?.startsWith('gemini-note-'));
   const blob = await exportToBlob({ elements:overview.length?overview:elements, files, appState: { viewBackgroundColor: '#ffffff', exportBackground: true, exportWithDarkMode: false }, mimeType: 'image/png', getDimensions:(width,height)=>{const scale=Math.min(2,3200/Math.max(width,height));return {width:Math.round(width*scale),height:Math.round(height*scale),scale};}, exportPadding: 20 });
   return await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
 }
 function sceneJSON() {
-  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:9, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
+  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:10, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
 }
 async function publish(includePreview = false) {
   if (!api || loading || mode !== 'editor') return null;
@@ -41,6 +43,7 @@ window.nativeCanvas = {
     const files = saved ? {...saved.files} : filesForGraph(payload.graph);
     let elements = saved ? restoreElements(saved.elements, null) : await toElements(payload.graph);
     elements=upgradeServiceImages(elements,files);
+    if(!saved||!saved.renderVersion||saved.renderVersion<10)elements=restyleDiagram(elements);
     if(generation!==loadGeneration)return "superseded";
     selectedDetail = null; dismissedDetail = null; updateDetail?.(null);
     // Export loads the scene fonts before dimensions and the editor cache are built.
@@ -94,19 +97,28 @@ window.nativeCanvas = {
   elements() { return api?.getSceneElements(); }
 };
 function showServiceDetails(elements, state, force = false) {
-  const service = selectedService(elements,state.selectedElementIds);
+  const service = selectedService(elements,state.selectedElementIds)
+    || (selectedDetail && !Object.values(state.selectedElementIds||{}).some(Boolean) ? selectedService(elements,{[selectedDetail.codexNodeID]:true}) : null);
   if (pointerDown || pointerDragged) return;
   if (!service) { dismissedDetail = null; if(selectedDetail) { selectedDetail=null;updateDetail?.(null); } return; }
   if (dismissedDetail === service.codexNodeID && !force) return;
   dismissedDetail = null;
   const anchor = sceneCoordsToViewportCoords(service.anchor,state);
-  if(anchor.x < 0 || anchor.y < 0 || anchor.x > window.innerWidth || anchor.y > window.innerHeight){selectedDetail=null;updateDetail?.(null);return;}
+  const toBox=box=>{
+    const a=sceneCoordsToViewportCoords({sceneX:box.left,sceneY:box.top},state),b=sceneCoordsToViewportCoords({sceneX:box.right,sceneY:box.bottom},state);
+    return {left:a.x,top:a.y,right:b.x,bottom:b.y};
+  };
+  const viewportBounds=toBox(service.bounds),highlight=toBox(service.highlight);
+  if(highlight.right<0||highlight.bottom<0||highlight.left>window.innerWidth||highlight.top>window.innerHeight){selectedDetail=null;updateDetail?.(null);return;}
   const measuredHeight = selectedDetail?.codexNodeID === service.codexNodeID ? document.querySelector('.service-detail')?.getBoundingClientRect().height : undefined;
-  const position = placeServicePopover(anchor,{width:window.innerWidth,height:window.innerHeight},measuredHeight);
-  const next = {...service,...position,viewportAnchor:anchor};
-  if (!selectedDetail || selectedDetail.codexNodeID!==next.codexNodeID || Math.abs(selectedDetail.left-next.left)>0.5 || Math.abs(selectedDetail.top-next.top)>0.5 || selectedDetail.responsibilities!==next.responsibilities) {
+  const position = placeServicePopover(anchor,{width:window.innerWidth,height:window.innerHeight},measuredHeight,viewportBounds);
+  const next = {...service,...position,viewportAnchor:anchor,viewportBounds,highlight};
+  if (!selectedDetail || selectedDetail.codexNodeID!==next.codexNodeID || Math.abs(selectedDetail.left-next.left)>0.5 || Math.abs(selectedDetail.top-next.top)>0.5 || selectedDetail.responsibilities!==next.responsibilities || JSON.stringify(selectedDetail.highlight)!==JSON.stringify(next.highlight)) {
     selectedDetail=next;updateDetail?.(next);
   }
+  // Inspection has its own icon-only ring. Clear Excalidraw's automatic group
+  // selection so it cannot outline the icon, caption, and parent as one block.
+  if(Object.values(state.selectedElementIds||{}).some(Boolean))api.updateScene({appState:{selectedElementIds:{},selectedGroupIds:{}},captureUpdate:CaptureUpdateAction.NEVER});
 }
 function App() {
   const [editor, setEditor] = useState(null);
@@ -116,15 +128,15 @@ function App() {
     if(!detail)return;
     const element=document.querySelector('.service-detail'); if(!element)return;
     const height=element.getBoundingClientRect().height;
-    const position=placeServicePopover(detail.viewportAnchor,{width:window.innerWidth,height:window.innerHeight},height);
-    if(Math.abs(detail.top-position.top)>0.5){
+    const position=placeServicePopover(detail.viewportAnchor,{width:window.innerWidth,height:window.innerHeight},height,detail.viewportBounds);
+    if(Math.abs(detail.top-position.top)>0.5||Math.abs(detail.left-position.left)>0.5||detail.maxHeight!==position.maxHeight){
       const next={...detail,...position};selectedDetail=next;setDetail(next);
     }
   },[detail]);
   const closeDetail = () => { detailRevision++; dismissedDetail = selectedDetail?.codexNodeID; selectedDetail=null;setDetail(null); };
   useEffect(()=>{
     let start;
-    const down=event=>{if(event.target.closest?.('.service-detail,.flow-controls'))return;start={x:event.clientX,y:event.clientY};pointerDown=true;pointerDragged=false;};
+    const down=event=>{if(event.target.closest?.('.service-detail,.flow-controls'))return;if(selectedDetail)closeDetail();start={x:event.clientX,y:event.clientY};pointerDown=true;pointerDragged=false;};
     const move=event=>{if(!pointerDown||!start)return;if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>5){pointerDragged=true;if(selectedDetail)closeDetail();}};
     const up=()=>{pointerDown=false;start=null;};
     const wheel=event=>{if(!event.target.closest?.('.service-detail,.flow-controls')&&selectedDetail)closeDetail();};
@@ -146,7 +158,7 @@ function App() {
     onPointerUp={()=>{const current=detailRevision;requestAnimationFrame(()=>{if(!pointerDragged && current===detailRevision && api && !loading && mode==='editor')showServiceDetails(api.getSceneElements(),api.getAppState(),true);});}}
     UIOptions={{canvasActions:{loadScene:false, saveToActiveFile:false, export:false, saveAsImage:true, toggleTheme:false}}}
     initialData={{appState:{viewBackgroundColor:'#ffffff',currentItemFontFamily:1,currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'#a5d8ff',currentItemFillStyle:'solid',currentItemRoughness:0.65}}}
-  />{mode==='editor'&&<button className="arrange-diagram flow-controls" aria-label="Arrange diagram" onClick={()=>void window.nativeCanvas.arrange().catch(e=>post({type:'error',message:e.message}))}>Arrange</button>}{mode === 'editor' && <FlowPlayer editor={editor} epoch={epoch}/>} {mode === 'editor' && detail && <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>
+  />{mode==='editor'&&<button className="arrange-diagram flow-controls" aria-label="Arrange diagram" onClick={()=>void window.nativeCanvas.arrange().catch(e=>post({type:'error',message:e.message}))}>Arrange</button>}{mode === 'editor' && <FlowPlayer editor={editor} epoch={epoch}/>} {mode === 'editor' && detail && <div className="service-selection-ring" aria-hidden="true" style={{left:detail.highlight.left-4,top:detail.highlight.top-4,width:detail.highlight.right-detail.highlight.left+8,height:detail.highlight.bottom-detail.highlight.top+8}}/>}{mode === 'editor' && detail && <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top,maxHeight:detail.maxHeight}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>
     <header><div><strong>{detail.title || detail.service}</strong><span>{detail.service}</span></div><button type="button" aria-label="Close service explanation" onClick={closeDetail}>×</button></header>
     <div className="service-detail-scroll" tabIndex={0}><p>{detail.responsibilities || 'No explanation was included with this diagram. Ask Gemini why this service is needed.'}</p></div>
   </aside>}</>;

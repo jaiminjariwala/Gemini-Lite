@@ -1,3 +1,4 @@
+import {diagramStyle} from './diagram-style.mjs';
 import {compoundLayout} from './layout.mjs';
 import { serviceFiles } from './service-icons.mjs';
 
@@ -9,7 +10,6 @@ export function nodeSize(node) {
  if(node.shape==='diamond')return {width:210,height:145};
  return {width:W,height:H};
 }
-const colors={blue:'#a5d8ff',green:'#b2f2bb',yellow:'#ffec99',pink:'#ffc9c9',purple:'#d0bfff',orange:'#ffd8a8',neutral:'#f1f3f5'};
 function captionFor(node){
  const service=serviceFor(node);
  if(service.cloud){const title=wrap(node.title,22,2),extra=node.title.toLowerCase()!==service.name.toLowerCase();return {text:title+(extra?' '+service.name:''),width:Math.min(230,Math.max(140,...title.split('\n').map(t=>t.length*13),extra?service.name.length*10:0)),height:title.split('\n').length*30+(extra?36:18)};}
@@ -55,6 +55,7 @@ function genericFile(kind) {
   return { id: `gemini-generic-${kind}`, dataURL: `data:image/svg+xml,${encodeURIComponent(svg)}`, mimeType: 'image/svg+xml', created: 1, lastRetrieved: 1 };
 }
 export function filesForGraph(graph) {
+  if(graph?.presentation==='wireframe')return {};
   return Object.fromEntries((graph?.nodes || []).map(node => { const file = serviceFor(node).file; return [file.id, file]; }));
 }
 function wrap(text, width, maxLines = 3) {
@@ -105,14 +106,37 @@ export function roundedWaypoints(points){
  }
  out.push(clean.at(-1));return out;
 }
+export function wireframeSkeleton(graph) {
+ const result=[{id:'wireframe-title',type:'text',x:40,y:20,text:graph.title,fontFamily:1,fontSize:28,strokeColor:'#252525'}];
+ const nodes=(graph.nodes||[]).map(n=>({...n,width:n.width||240,height:n.height||100,y:n.y+80}));
+ // Paint screen and panel boundaries first, then their contained controls.
+ for(const node of [...nodes].sort((a,b)=>b.width*b.height-a.width*a.height)){
+  const groupIds=[node.id+'-wireframe'];
+  result.push({id:node.id,type:node.shape==='circle'||node.shape==='ellipse'?'ellipse':'rectangle',x:node.x,y:node.y,width:node.width,height:node.height,strokeColor:'#42474d',strokeWidth:1.6,backgroundColor:'#ffffff',fillStyle:'solid',roughness:.4,roundness:node.shape==='roundedRectangle'?{type:3}:null,groupIds,customData:{wireframeNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail}});
+  const nearby=nodes.filter(n=>n.id!==node.id&&n.x>node.x&&n.x<node.x+node.width&&n.y<node.y+42&&n.y+n.height>node.y+10);
+  const textWidth=nearby.length?Math.min(...nearby.map(n=>n.x-node.x-24)):node.width-24;
+  const text=wrap(node.title+(node.service&&node.service!==node.title?' · '+node.service:''),Math.max(8,Math.floor(textWidth/12)),nearby.length?1:Math.max(1,Math.floor((node.height-16)/27)));
+  result.push({id:node.id+'-content',type:'text',x:node.x+12,y:node.y+10,text,fontFamily:1,fontSize:22,strokeColor:'#30363d',groupIds,customData:{wireframeNodeID:node.id}});
+ }
+ for(const edge of graph.edges||[]){
+  const a=nodes.find(n=>n.id===edge.source),b=nodes.find(n=>n.id===edge.target);if(!a||!b)continue;
+  const right=b.x>=a.x+a.width,start={x:right?a.x+a.width:a.x+a.width/2,y:right?a.y+a.height/2:a.y+a.height},end={x:right?b.x:b.x+b.width/2,y:right?b.y+b.height/2:b.y};
+  result.push({id:edge.id,type:'arrow',x:start.x,y:start.y,points:[[0,0],[end.x-start.x,end.y-start.y]],strokeColor:'#646c76',strokeWidth:1.6,roughness:0,endArrowhead:'arrow',start:{id:a.id},end:{id:b.id},customData:{codexEdgeID:edge.id}});
+  if(edge.label)result.push({id:edge.id+'-label',type:'text',x:(start.x+end.x)/2,y:(start.y+end.y)/2-26,text:wrap(edge.label,24,2),fontFamily:1,fontSize:18,strokeColor:'#646c76'});
+ }
+ const bottom=Math.max(160,...nodes.map(n=>n.y+n.height))+36;
+ for(const [i,note] of (graph.notes||[]).entries())result.push({id:'wireframe-note-'+i,type:'rectangle',x:40+i*300,y:bottom,width:280,height:140,backgroundColor:diagramStyle.note,strokeColor:'#646c76',fillStyle:'solid',roughness:.4,label:{text:wrap(note.text,25,5),fontFamily:1,fontSize:20},customData:{noteFor:note.nodeID}});
+ return result;
+}
 export async function skeletonForGraph(graph) {
   if (!graph?.nodes?.length) return [];
+  if(graph.presentation==='wireframe')return wireframeSkeleton(graph);
   const laid = await layoutGraph(graph), result = [];
-  const grouped=!!graph.groups?.length,fontFamily=grouped?2:1;
+  const grouped=!!graph.groups?.length,fontFamily=1;
   const common = {strokeColor:'#252525',strokeWidth:grouped?1.5:2.2,roughness:grouped?0:0.2,fillStyle:'solid'};
   const groupDepth=group=>{let depth=0,parent=group.parentID;while(parent){depth++;parent=laid.groups.find(g=>g.id===parent)?.parentID;}return depth;};
   for(const group of [...(laid.groups||[])].sort((a,b)=>groupDepth(a)-groupDepth(b))){
-    result.push({...common,id:group.id,type:'rectangle',x:group.x,y:group.y,width:group.width,height:group.height,roundness:{type:3},backgroundColor:colors[group.color]||'#f1f3f5',roughness:0,strokeWidth:1.5,customData:{codexGroupID:group.id,parentID:group.parentID}});
+    result.push({...common,id:group.id,type:'rectangle',x:group.x,y:group.y,width:group.width,height:group.height,roundness:{type:3},backgroundColor:diagramStyle.group,roughness:0,strokeWidth:1.5,customData:{codexGroupID:group.id,parentID:group.parentID}});
     result.push({id:`${group.id}-heading`,type:'text',x:group.x+24,y:group.y+17,text:group.title,fontFamily,fontSize:25,strokeColor:'#252525',customData:{codexGroupID:group.id}});
   }
   for (const edge of laid.edges) {
@@ -140,7 +164,7 @@ export async function skeletonForGraph(graph) {
       const client = service.key==='client';
       const shape=node.shape==='circle'||node.shape==='ellipse'?'ellipse':node.shape==='diamond'?'diamond':node.shape==='rectangle'||node.shape==='roundedRectangle'?'rectangle':client?'ellipse':'rectangle';
       result.push({...common,id:node.id,type:shape,x:node.x,y:node.y,width:node.width,height:node.height,
-        roundness:shape==='rectangle'&&node.shape!=='rectangle'?{type:3}:null,backgroundColor:colors[node.color]||'#a5d8ff',groupIds,customData,
+        roundness:shape==='rectangle'&&node.shape!=='rectangle'?{type:3}:null,backgroundColor:diagramStyle.node,groupIds,customData,
         label:{text:wrap(node.title,18,3),fontFamily,fontSize:grouped?20:24,textAlign:'center',verticalAlign:'middle'}});
       if (!client && node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+12,y:node.y+node.height+16,text:wrap(service.name,26,2),fontFamily,fontSize:18,strokeColor:'#666666',groupIds,customData});
     }
@@ -156,7 +180,7 @@ export async function skeletonForGraph(graph) {
   for(const [index,note]of(graph.notes||[]).entries()){
    if(!laid.nodes.some(n=>n.id===note.nodeID))continue;
    const text=wrap(note.text,26,7),height=Math.max(70,text.split('\n').length*23+20);
-   result.push({...common,id:`gemini-note-${index}`,type:'rectangle',x:55+index*285,y:noteY,width:270,height,backgroundColor:'#f8c2d5',strokeWidth:1.3,roughness:.5,label:{text,fontFamily,fontSize:18,textAlign:'center'},customData:{noteFor:note.nodeID}});
+   result.push({...common,id:`gemini-note-${index}`,type:'rectangle',x:55+index*285,y:noteY,width:270,height,backgroundColor:diagramStyle.note,strokeWidth:1.3,roughness:.5,label:{text,fontFamily,fontSize:18,textAlign:'center'},customData:{noteFor:note.nodeID}});
   }
   return result;
 }
