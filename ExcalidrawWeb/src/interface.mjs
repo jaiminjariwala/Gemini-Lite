@@ -3,7 +3,10 @@ function lines(value,width,size,max=12){
  const out=[];for(const paragraph of String(value||'').split('\n')){let line='';for(const word of paragraph.split(/\s+/)){if(line&&(line+' '+word).length*size*.55>width){out.push(line);line=word;}else line+=(line?' ':'')+word;}out.push(line);}
  if(out.length>max){out.length=max;out[max-1]=out[max-1].slice(0,Math.max(3,Math.floor(width/(size*.55))-1))+'…';}return out.join('\n');
 }
-export function interfaceElements(node){
+export function containedUI(node,nodes){
+ return nodes.filter(other=>other.id!==node.id&&other.ui&&other.x>=node.x-1&&other.y>=node.y-1&&other.x+other.width<=node.x+node.width+1&&other.y+other.height<=node.y+node.height+1);
+}
+export function interfaceElements(node,{children=[]}={}){
  const {x,y,width:w,height:h}=node,kind=node.ui.kind,size=node.ui.fontSize||22,fill=node.ui.fill,groupIds=[node.id+'-wireframe'];
  const customData={wireframeNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail,ui:node.ui};
  const hash=[...node.id].reduce((sum,c)=>sum+c.charCodeAt(0),0),tint=['#dbe7ff','#e7dfff','#d6f2e2','#ffe1cc'][hash%4];
@@ -18,6 +21,7 @@ export function interfaceElements(node){
  switch(kind){
  case 'screen':{
   rect(x,y,w,h,fill||'#ffffff',w<500);
+  if(children.some(c=>c.ui?.kind==='section'&&c.y<y+48&&c.width>w*.7))break;
   if(w<500){text('9:41',x+22,y+14,80,16);line(x+w/2-40,y+h-15,x+w/2+40,y+h-15);}
   else{line(x,y+42,x+w,y+42);for(let i=0;i<3;i++)ellipse(x+16+i*20,y+15,10,10,['#ffb4b4','#ffe297','#9de4bd'][i]);text(node.title,x+100,y+9,w-130,18);}
   break;
@@ -28,7 +32,7 @@ export function interfaceElements(node){
  case 'button':{
   rect(x,y,w,h,fill||'#4779e8',true);
   const fs=Math.max(12,Math.min(size,h*.42,(w-20)/(Math.max(1,node.title.length)*.58))),label=lines(node.title,w-20,fs,1),tw=Math.min(w-20,label.length*fs*.55);
-  text(label,x+(w-tw)/2,y+(h-fs*1.25)/2,tw+2,fs,fill&&['#ffffff','#f5f7f9'].includes(fill.toLowerCase())?'#343a40':'#ffffff',1);break;
+  text(label,x+(w-tw)/2,y+(h-fs*1.25)/2,tw+2,fs,buttonLabelColor(fill||'#4779e8'),1);break;
  }
  case 'input':rect(x,y,w,h,fill||'#ffffff',true);text(node.title,x+14,y+(h-Math.min(size,20)*1.25)/2,w-28,Math.min(size,20),'#727985',1);break;
  case 'checkbox':{
@@ -45,10 +49,48 @@ export function interfaceElements(node){
   break;
  }
  case 'card':{
-  rect(x,y,w,h,fill||'#ffffff',true);const ih=Math.max(30,Math.min(h*.53,h-76));image(x+12,y+12,w-24,ih);
+  rect(x,y,w,h,fill||'#ffffff',true);
+  if(children.some(c=>!['screen','section'].includes(c.ui?.kind)))break;
+  const ih=Math.max(30,Math.min(h*.53,h-76));image(x+12,y+12,w-24,ih);
   text(node.title,x+14,y+ih+24,w-28,Math.min(size,22),'#343a40',1);
   if(node.service)text(node.service,x+14,y+ih+54,w-28,16,'#727985',2);break;
  }
  }
  return out;
+}
+
+function buttonLabelColor(fill){
+ const rgb=[1,3,5].map(i=>parseInt(fill.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+ const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+ return luminance>.42?'#26364d':'#ffffff';
+}
+// Remove only untouched, generated adornments from older composite controls.
+// Explicit child controls, annotations, edits and their IDs stay intact.
+export function upgradeInterfaceContainers(elements){
+ const live=elements.filter(e=>!e.isDeleted),roots=live.filter(e=>e.id===e.customData?.wireframeNodeID&&['card','screen'].includes(e.customData?.ui?.kind));
+ const nodes=live.filter(e=>e.id===e.customData?.wireframeNodeID).map(e=>({id:e.id,x:e.x,y:e.y,width:e.width,height:e.height,title:e.customData.title,service:e.customData.service,detail:e.customData.responsibilities,ui:e.customData.ui}));
+ const remove=new Set();
+ for(const root of roots){
+  const node=nodes.find(n=>n.id===root.id),children=containedUI(node,nodes);
+  const revised=interfaceElements(node,{children}),keep=new Set(revised.map(e=>e.id));
+  if(revised.length>1)continue;
+  const original=interfaceElements(node);
+  for(const e of live){
+   if(keep.has(e.id)||e.customData?.wireframeNodeID!==node.id)continue;
+   const expected=original.find(o=>o.id===e.id&&o.type===e.type);if(!expected)continue;
+   const near=(a,b)=>Math.abs(a-b)<.6;
+   if(!near(e.x,expected.x)||!near(e.y,expected.y))continue;
+   if(e.type==='text'){
+    if(String(e.text).replace(/\s+/g,' ')!==String(expected.text).replace(/\s+/g,' ')||e.fontSize!==expected.fontSize||e.strokeColor!==expected.strokeColor)continue;
+   }else if(!near(e.width??Math.abs(e.points?.at(-1)?.[0]||0),expected.width??Math.abs(expected.points?.at(-1)?.[0]||0))||!near(e.height??Math.abs(e.points?.at(-1)?.[1]||0),expected.height??Math.abs(expected.points?.at(-1)?.[1]||0))||e.backgroundColor&&expected.backgroundColor&&e.backgroundColor!==expected.backgroundColor)continue;
+   remove.add(e.id);
+  }
+ }
+ return elements.filter(e=>!remove.has(e.id)).map(e=>{
+  if(e.type!=='text'||e.customData?.ui?.kind!=='button'||e.strokeColor!=='#ffffff')return e;
+  const id=e.customData.wireframeNodeID,button=live.find(b=>b.id===id);
+  if(!button||e.id!==id+'-ui-2'||e.text!==e.customData.title)return e;
+  const color=buttonLabelColor(button.backgroundColor||'#4779e8');
+  return color===e.strokeColor?e:{...e,strokeColor:color,version:(e.version||1)+1};
+ });
 }

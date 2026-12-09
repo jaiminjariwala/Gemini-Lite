@@ -187,7 +187,7 @@ struct WorkspaceView: View {
                                     ForEach(turn.diagramArtifacts) { artifact in
                                         let active = store.activeProposalID == artifact.id
                                         let scene = active ? store.canvasScene : artifact.scene
-                                        DiagramProposal(diagram: artifact.diagram, useCachedPreview: artifact.previewStyleVersion == 11 || scene?.previewStyleVersion == 11, png: scene?.previewStyleVersion == 11 ? (scene?.previewPNG ?? artifact.previewPNG) : artifact.previewPNG, onThumbnail: { store.cacheThumbnail($0, proposalID: artifact.id) }) {
+                                        DiagramProposal(diagram: artifact.diagram, useCachedPreview: artifact.previewStyleVersion == 12 || scene?.previewStyleVersion == 12, png: scene?.previewStyleVersion == 12 ? (scene?.previewPNG ?? artifact.previewPNG) : artifact.previewPNG, onThumbnail: { store.cacheThumbnail($0, proposalID: artifact.id) }) {
                                             store.openDiagram(artifact.diagram, proposalID: artifact.id)
                                         }
                                     }

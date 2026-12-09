@@ -10,7 +10,14 @@ private final class FollowUpProtocol: URLProtocol, @unchecked Sendable {
         let status = request.url!.path.contains("fail") ? 401 : 200
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         let reply = "{\"text\":\"Updated proposal\",\"diagram\":null,\"diagrams\":[],\"weatherRequest\":null}"
-        let data = try! JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": reply]]]])
+        var content = reply
+        if request.url!.path.contains("design") {
+            var graph = Architecture.example; graph.title = "Revised selection"
+            let diagram = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(graph))
+            let payload = try! JSONSerialization.data(withJSONObject: ["text": "Revised selection", "diagram": diagram, "diagrams": [], "weatherRequest": NSNull()])
+            content = String(decoding: payload, as: UTF8.self)
+        }
+        let data = try! JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": content]]]])
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
@@ -75,6 +82,32 @@ private final class FollowUpProtocol: URLProtocol, @unchecked Sendable {
         XCTAssertEqual(store.attachments.map(\.label.name), ["notes.txt"])
         XCTAssertNil(store.canvasSelection)
         XCTAssertTrue(store.turns.isEmpty)
+    }
+    func testSelectionOpensRevisedViewInsteadOfLeavingOldCanvasVisible() async throws {
+        let store = store()
+        store.graph = .example
+        store.connection.endpoint = "https://example.invalid/design"
+        store.askAboutCanvas(selection, prompt: "Repair the layout", revision: store.canvasRevision)
+        try await finished(store)
+        for _ in 0..<100 {
+            if store.graph.title == "Revised selection" { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(store.graph.title, "Revised selection")
+        XCTAssertNotNil(store.activeProposalID)
+        XCTAssertNotNil(store.turns.last?.diagramArtifacts.first)
+        assertMainDraft(store)
+    }
+    func testSelectionDoesNotSwitchAwayFromCanvasChangedDuringReply() async throws {
+        let store = store()
+        store.graph = .example
+        let originalTitle = store.graph.title
+        store.connection.endpoint = "https://example.invalid/design"
+        store.canvasFlusher = { store.canvasRevision += 1; return nil }
+        store.askAboutCanvas(selection, prompt: "Repair the layout", revision: store.canvasRevision)
+        try await finished(store)
+        XCTAssertEqual(store.graph.title, originalTitle)
+        XCTAssertNotNil(store.turns.last?.diagramArtifacts.first)
     }
     func testMainComposerFailureStillRestoresItsOwnInput() async throws {
         let store = store(failing: true)

@@ -214,12 +214,12 @@ enum Credentials {
         guard png.hasPrefix("data:image/png;base64,"), png.utf8.count < 3_000_000 else { return }
         for i in turns.indices {
             if let j = turns[i].diagrams?.firstIndex(where: { $0.id == proposalID }) {
-                guard turns[i].diagrams?[j].previewPNG != png || turns[i].diagrams?[j].previewStyleVersion != 11 else { return }
-                turns[i].diagrams?[j].previewPNG = png; turns[i].diagrams?[j].previewStyleVersion = 11; scheduleSave(); return
+                guard turns[i].diagrams?[j].previewPNG != png || turns[i].diagrams?[j].previewStyleVersion != 12 else { return }
+                turns[i].diagrams?[j].previewPNG = png; turns[i].diagrams?[j].previewStyleVersion = 12; scheduleSave(); return
             }
             if turns[i].id == proposalID {
-                guard turns[i].previewPNG != png || turns[i].previewStyleVersion != 11 else { return }
-                turns[i].previewPNG = png; turns[i].previewStyleVersion = 11; scheduleSave(); return
+                guard turns[i].previewPNG != png || turns[i].previewStyleVersion != 12 else { return }
+                turns[i].previewPNG = png; turns[i].previewStyleVersion = 12; scheduleSave(); return
             }
         }
     }
@@ -355,6 +355,7 @@ enum Credentials {
         turns.append(userTurn); isSending = true
         if let i = conversations.firstIndex(where: { $0.id == activeID }), conversations[i].title == "New chat" { conversations[i].title = String(prompt.prefix(55)) }
         let sentTurns = turns, sentGraph = graph, sentContext = selectedSource, config = connection
+        let sentCanvasRevision = canvasRevision
         persist()
         requestTask = Task {
             defer { isSending = false; persist() }
@@ -377,9 +378,10 @@ enum Credentials {
                 }
                 try Task.checkCancellation()
                 turns.append(assistant)
-                // Open a first architecture response automatically, but preserve an existing edited canvas.
+                // Open selection revisions on their source canvas; keep prior proposals in chat.
+                // General replies preserve an existing edited canvas.
                 if let artifact = assistant.diagramArtifacts.first {
-                    if graph.nodes.isEmpty && canvasScene == nil { openDiagram(artifact.diagram, proposalID: artifact.id) }
+                    if (sentSelection != nil && canvasRevision == sentCanvasRevision) || (graph.nodes.isEmpty && canvasScene == nil) { openDiagram(artifact.diagram, proposalID: artifact.id) }
                     else { pane = "Architecture"; workspaceVisible = true }
                 }
             } catch is CancellationError {

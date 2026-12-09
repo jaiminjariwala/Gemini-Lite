@@ -7,6 +7,7 @@ import { skeletonForGraph, safeAppState, filesForGraph } from './scene.mjs';
 import {upgradeServiceImages} from './icon-upgrade.mjs';
 import {editedGraph,managedElementIDs} from './arrange.mjs';
 import {restyleDiagram} from './diagram-style.mjs';
+import {upgradeInterfaceContainers} from './interface.mjs';
 import { SelectionAsk } from './SelectionAsk.jsx';
 import { FlowPlayer } from './FlowPlayer.jsx';
 import { placeServicePopover, selectedService } from './service-popover.mjs';
@@ -24,7 +25,7 @@ async function preview(elements, files = {}) {
   return await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
 }
 function sceneJSON() {
-  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:11, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
+  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:12, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
 }
 async function publish(includePreview = false) {
   if (!api || loading || mode !== 'editor') return null;
@@ -45,6 +46,7 @@ window.nativeCanvas = {
     let elements = saved ? restoreElements(saved.elements, null) : await toElements(payload.graph);
     elements=upgradeServiceImages(elements,files);
     if(!saved||!saved.renderVersion||saved.renderVersion<11)elements=restyleDiagram(elements);
+    if(saved&&(!saved.renderVersion||saved.renderVersion<12))elements=upgradeInterfaceContainers(elements);
     if(generation!==loadGeneration)return "superseded";
     selectedDetail = null; dismissedDetail = null; updateDetail?.(null);
     // Export loads the scene fonts before dimensions and the editor cache are built.

@@ -15,7 +15,7 @@ public struct ExcalidrawScene: Codable, Equatable, Sendable {
     /// The model receives editable element semantics, never embedded image files.
     public var modelContext: String {
         guard let data = json.data(using: .utf8), let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let elements = object["elements"] as? [[String: Any]] else { return "" }
-        let keys: Set<String> = ["id", "type", "text", "x", "y", "width", "height", "angle", "points", "containerId", "startBinding", "endBinding", "boundElements", "isDeleted", "customData"]
+        let keys: Set<String> = ["id", "type", "text", "x", "y", "width", "height", "angle", "fontSize", "fontFamily", "lineHeight", "strokeColor", "backgroundColor", "points", "containerId", "startBinding", "endBinding", "boundElements", "isDeleted", "customData"]
         let selected = elements.filter { ($0["isDeleted"] as? Bool) != true }.map { element in
             element.filter { keys.contains($0.key) }
         }

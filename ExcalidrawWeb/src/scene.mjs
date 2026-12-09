@@ -1,4 +1,4 @@
-import {interfaceElements} from './interface.mjs';
+import {interfaceElements,containedUI} from './interface.mjs';
 import {diagramStyle,nodeFill,groupFill} from './diagram-style.mjs';
 import {compoundLayout} from './layout.mjs';
 import { serviceFiles } from './service-icons.mjs';
@@ -112,7 +112,7 @@ export function wireframeSkeleton(graph) {
  const nodes=(graph.nodes||[]).map(n=>({...n,width:n.width||240,height:n.height||100,y:n.y+80}));
  // Paint screen and panel boundaries first, then their contained controls.
  for(const node of [...nodes].sort((a,b)=>b.width*b.height-a.width*a.height)){
-  if(node.ui?.kind){result.push(...interfaceElements(node));continue;}
+  if(node.ui?.kind){result.push(...interfaceElements(node,{children:containedUI(node,nodes)}));continue;}
   const groupIds=[node.id+'-wireframe'];
   result.push({id:node.id,type:node.shape==='circle'||node.shape==='ellipse'?'ellipse':'rectangle',x:node.x,y:node.y,width:node.width,height:node.height,strokeColor:'#42474d',strokeWidth:1.6,backgroundColor:'#ffffff',fillStyle:'solid',roughness:.4,roundness:node.shape==='roundedRectangle'?{type:3}:null,groupIds,customData:{wireframeNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail}});
   const nearby=nodes.filter(n=>n.id!==node.id&&n.x>node.x&&n.x<node.x+node.width&&n.y<node.y+42&&n.y+n.height>node.y+10);
