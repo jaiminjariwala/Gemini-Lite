@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {getCommonBounds,sceneCoordsToViewportCoords} from '@excalidraw/excalidraw';
 import {selectionContext,askPosition} from './selection.mjs';
+import googleIcon from '../../Sources/GeminiLite/Resources/ProviderIcons/google.png';
 export function SelectionAsk({editor,inspection,revision,onAsk,epoch}){
  const [context,setContext]=useState(null),[opened,setOpened]=useState(false),[prompt,setPrompt]=useState('');
  useEffect(()=>{setOpened(false);setPrompt('');},[epoch]);
@@ -21,8 +22,8 @@ export function SelectionAsk({editor,inspection,revision,onAsk,epoch}){
  if(!context)return null;
  const submit=e=>{e.preventDefault();const question=prompt.trim();if(!question)return;onAsk({type:'askSelection',revision:revision(),prompt:question,selection:{elementIDs:context.elementIDs,summary:context.summary}});setOpened(false);};
  return <div className="selection-ask flow-controls" style={context.position} onPointerDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}>
-  {!opened?<button type="button" onClick={()=>setOpened(true)} aria-label="Ask Gemini about selection">✦ Ask Gemini</button>:
-  <form onSubmit={submit} aria-label="Ask about selected elements"><header><span>{context.elementIDs.length} selected · Ask Gemini</span><button type="button" onClick={()=>setOpened(false)} aria-label="Close selection question">×</button></header>
+  {!opened?<button type="button" onClick={()=>setOpened(true)} aria-label="Ask Gemini Lite about selection"><img src={googleIcon} alt="" aria-hidden="true"/><span>Ask Gemini Lite</span></button>:
+  <form onSubmit={submit} aria-label="Ask about selected elements"><button className="selection-close" type="button" onClick={()=>setOpened(false)} aria-label="Close selection question">×</button>
    <div className="selection-composer"><textarea autoFocus rows={1} value={prompt} maxLength={4000} placeholder="What should change here?" aria-label="Change requested for selection" onChange={e=>{setPrompt(e.target.value);e.target.style.height='32px';e.target.style.height=Math.min(160,Math.max(32,e.target.scrollHeight))+'px';}} onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(prompt.trim())submit(e);}}}/><button type="submit" disabled={!prompt.trim()} aria-label="Send selection follow-up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21V3M5 10l7-7 7 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div>
   </form>}
  </div>;
