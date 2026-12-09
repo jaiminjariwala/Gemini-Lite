@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 import Combine
 import Security
 import LocalAuthentication
@@ -64,6 +65,7 @@ enum Credentials {
     @Published var isReadingAttachments = false
     private var attachmentQueue: [(UUID?, URL)] = []
     private var pendingConnectionSend: (chatID: UUID?, draft: String, files: [String])?
+    private var pendingCanvasSend: (chatID: UUID?, selection: CanvasSelection, prompt: String, revision: Int)?
     @Published var showSettings = false
     @Published var showProject = false
     @Published var pane: String = "Architecture"
@@ -73,15 +75,17 @@ enum Credentials {
     private var diagramOpenRequest = UUID()
     private var didRestoreLaunchDraft = false
     private let saveURL: URL
-    init() {
+    private let cloudSession: URLSession
+    init(saveURL: URL? = nil, restoreCredentials: Bool = true, session: URLSession = .shared) {
+        cloudSession = session
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("CodexLiteNative")
-        saveURL = folder.appendingPathComponent("workspace.json")
-        if let data = try? Data(contentsOf: saveURL), let state = try? JSONDecoder().decode(SavedWorkspace.self, from: data) {
+        self.saveURL = saveURL ?? folder.appendingPathComponent("workspace.json")
+        if let data = try? Data(contentsOf: self.saveURL), let state = try? JSONDecoder().decode(SavedWorkspace.self, from: data) {
             conversations = state.conversations; connection = state.connection
             if let active = conversations.first(where: { $0.id == state.activeID }) ?? conversations.first { activeID = active.id; turns = active.turns; graph = active.graph; activeProposalID = active.activeProposalID; canvasScene = active.canvasScene }
         }
         if conversations.isEmpty { newChat() }
-        credentialStartupTask = Task { [weak self] in await self?.restoreSavedCredential() }
+        if restoreCredentials { credentialStartupTask = Task { [weak self] in await self?.restoreSavedCredential() } }
         if CommandLine.arguments.contains("--connection") { showSettings = true }
         if CommandLine.arguments.contains("--preview") {
             // Explicit preview mode uses a local sample, never a simulated cloud response.
@@ -161,7 +165,7 @@ enum Credentials {
         guard !isSending else { return }
         let removed = turns.removeExchange(startingAt: userTurnID)
         guard !removed.isEmpty else { return }
-        pendingConnectionSend = nil
+        cancelPendingConnectionSend()
         // Invalidate a pending canvas switch so a removed response cannot reopen.
         diagramOpenRequest = UUID()
         let removedDiagrams = Set(removed.flatMap(\.diagramArtifacts).map(\.id))
@@ -174,7 +178,7 @@ enum Credentials {
         }
         persist()
     }
-    private func resetContext() { chatPresentationID = UUID(); workspaceVisible = false; pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = ""; canvasSelection = nil }
+    private func resetContext() { chatPresentationID = UUID(); workspaceVisible = false; cancelPendingConnectionSend(); canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = ""; canvasSelection = nil }
     func apply(_ proposal: Architecture) {
         do { _ = try proposal.validated(); graph = proposal; canvasScene = nil; canvasRevision += 1; activeProposalID = nil; pane = "Architecture"; scheduleSave() } catch { self.error = error.localizedDescription }
     }
@@ -278,26 +282,46 @@ enum Credentials {
         }
     }
     func removeAttachment(_ id: String) { attachments.removeAll { $0.id == id } }
-    func cancelPendingConnectionSend() { pendingConnectionSend = nil }
+    func cancelPendingConnectionSend() { pendingConnectionSend = nil; pendingCanvasSend = nil }
     func resumePendingConnectionSend() {
-        let pending = pendingConnectionSend
-        pendingConnectionSend = nil
-        guard let pending, !sessionToken.isEmpty else { return }
+        let pending = pendingConnectionSend, canvas = pendingCanvasSend
+        cancelPendingConnectionSend()
+        guard !sessionToken.isEmpty else { return }
         Task { @MainActor in
             await Task.yield()
-            guard activeID == pending.chatID, draft == pending.draft,
-                  attachments.map(\.id) == pending.files, !isSending else { return }
-            send()
+            if let canvas {
+                guard activeID == canvas.chatID, canvasRevision == canvas.revision, !isSending else { return }
+                askAboutCanvas(canvas.selection, prompt: canvas.prompt, revision: canvas.revision)
+            } else if let pending {
+                guard activeID == pending.chatID, draft == pending.draft,
+                      attachments.map(\.id) == pending.files, !isSending else { return }
+                send()
+            }
         }
     }
     func askAboutCanvas(_ selection: CanvasSelection, prompt: String, revision: Int) {
         guard revision == canvasRevision, !isSending else { error = "The canvas changed or a reply is still running. Select the element again and retry."; return }
-        guard draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, attachments.isEmpty else { error = "Send or clear the draft in the main composer before asking about this selection."; return }
         let question = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, question.count <= 4000 else { return }
-        do { canvasSelection = try selection.validated() } catch { self.error = error.localizedDescription; return }
-        draft = question
-        send()
+        let validated: CanvasSelection
+        do { validated = try selection.validated() } catch { self.error = error.localizedDescription; return }
+        guard !sessionToken.isEmpty else {
+            pendingConnectionSend = nil
+            pendingCanvasSend = (activeID, validated, question, revision)
+            Task { [weak self] in
+                guard let self else { return }
+                await credentialStartupTask?.value
+                if sessionToken.isEmpty { await restoreSavedCredential(interactive: true) }
+                guard let pending = pendingCanvasSend, pending.chatID == activeID,
+                      pending.revision == canvasRevision else { pendingCanvasSend = nil; return }
+                if sessionToken.isEmpty { showSettings = true }
+                else { resumePendingConnectionSend() }
+            }
+            return
+        }
+        cancelPendingConnectionSend()
+        // Canvas follow-ups have their own input; main draft and files stay untouched.
+        sendMessage(text: question, sentAttachments: [], sentSelection: validated, fromComposer: false)
     }
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -317,14 +341,18 @@ enum Credentials {
             }
             return
         }
-        pendingConnectionSend = nil
-        let sentAttachments = attachments
+        cancelPendingConnectionSend()
+        let textToSend = text, sentAttachments = attachments, sentSelection = canvasSelection
+        draft = ""; attachments = []; canvasSelection = nil
+        sendMessage(text: textToSend, sentAttachments: sentAttachments, sentSelection: sentSelection, fromComposer: true)
+    }
+    private func sendMessage(text: String, sentAttachments: [ChatAttachment], sentSelection: CanvasSelection?, fromComposer: Bool) {
+        let token = sessionToken
         let prompt = text.isEmpty ? "Help me understand the attached files." : text
         var userTurn = ChatTurn(role: "user", text: prompt)
         userTurn.attachments = sentAttachments.map(\.label)
-        let sentSelection = canvasSelection
         userTurn.canvasSelection = sentSelection
-        turns.append(userTurn); draft = ""; attachments = []; canvasSelection = nil; isSending = true
+        turns.append(userTurn); isSending = true
         if let i = conversations.firstIndex(where: { $0.id == activeID }), conversations[i].title == "New chat" { conversations[i].title = String(prompt.prefix(55)) }
         let sentTurns = turns, sentGraph = graph, sentContext = selectedSource, config = connection
         persist()
@@ -332,7 +360,7 @@ enum Credentials {
             defer { isSending = false; persist() }
             do {
                 if let flush = canvasFlusher, let latest = try await flush() { canvasScene = latest }
-                let reply = try await CloudClient.complete(connection: config, token: token, turns: sentTurns, context: sentContext, diagram: sentGraph, canvasScene: canvasScene?.modelContext, attachments: sentAttachments)
+                let reply = try await CloudClient.complete(connection: config, token: token, turns: sentTurns, context: sentContext, diagram: sentGraph, canvasScene: canvasScene?.modelContext, attachments: sentAttachments, session: cloudSession)
                 try Task.checkCancellation()
                 var assistant = ChatTurn(role: "assistant", text: reply.text)
                 if !reply.allDiagrams.isEmpty { assistant.diagrams = reply.allDiagrams.map { DiagramArtifact(diagram: $0) } }
@@ -343,7 +371,7 @@ enum Credentials {
                         weather.presentation = WeatherPresentation.requested(for: prompt)
                         try Task.checkCancellation()
                         assistant.weather = weather
-                        assistant.text = (try? await CloudClient.weatherAnswer(connection: config, token: token, question: prompt, snapshot: weather)) ?? weather.fallbackAnswer()
+                        assistant.text = (try? await CloudClient.weatherAnswer(connection: config, token: token, question: prompt, snapshot: weather, session: cloudSession)) ?? weather.fallbackAnswer()
                     } catch is CancellationError { throw CancellationError() }
                     catch { assistant.text = error.localizedDescription }
                 }
@@ -355,11 +383,11 @@ enum Credentials {
                     else { pane = "Architecture"; workspaceVisible = true }
                 }
             } catch is CancellationError {
-                draft = text; attachments = sentAttachments; canvasSelection = sentSelection
+                if fromComposer { draft = text; attachments = sentAttachments; canvasSelection = sentSelection }
                 if turns.last?.id == userTurn.id { turns.removeLast() }
             } catch {
                 if !Task.isCancelled {
-                    draft = text; attachments = sentAttachments; canvasSelection = sentSelection
+                    if fromComposer { draft = text; attachments = sentAttachments; canvasSelection = sentSelection }
                     if turns.last?.id == userTurn.id { turns.removeLast() }
                     self.error = error.localizedDescription
                 }

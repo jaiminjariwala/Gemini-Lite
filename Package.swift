@@ -8,6 +8,7 @@ let package = Package(
     targets: [
         .target(name: "GeminiLiteCore"),
         .executableTarget(name: "GeminiLite", dependencies: ["GeminiLiteCore"], resources: [.process("Resources/Inter.ttf"), .process("Resources/Inter-LICENSE.txt"), .copy("Resources/Excalidraw"), .copy("Resources/ProviderIcons"), .copy("Resources/Brand"), .copy("Resources/Weather")]),
-        .testTarget(name: "GeminiLiteCoreTests", dependencies: ["GeminiLiteCore"])
+        .testTarget(name: "GeminiLiteCoreTests", dependencies: ["GeminiLiteCore"]),
+        .testTarget(name: "GeminiLiteTests", dependencies: ["GeminiLite", "GeminiLiteCore"])
     ]
 )
