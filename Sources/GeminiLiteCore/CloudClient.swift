@@ -96,13 +96,46 @@ public enum CloudClient {
         let reply = try await complete(connection: connection, token: token, turns: [.init(role: "user", text: prompt)], context: "", diagram: .init(), session: session, weatherContext: true)
         return reply.text
     }
+    /// Retry only explicit 503 responses, not auth/quota failures or ambiguous
+    /// transport timeouts. A successful response is never submitted again.
+    static func serviceRetryDelay(_ response: HTTPURLResponse, attempt: Int, now: Date = Date()) -> TimeInterval? {
+        guard response.statusCode == 503, attempt < 2 else { return nil }
+        if let header = response.value(forHTTPHeaderField: "Retry-After") {
+            let raw = header.trimmingCharacters(in: .whitespacesAndNewlines)
+            var delay = Double(raw)
+            if delay == nil {
+                let format = DateFormatter(); format.locale = Locale(identifier: "en_US_POSIX"); format.timeZone = TimeZone(secondsFromGMT: 0)
+                format.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+                if let date = format.date(from: raw) { delay = max(0, date.timeIntervalSince(now)) }
+            }
+            // If the server asks for a longer wait, surface the error instead of
+            // retrying before its deadline or keeping the chat waiting forever.
+            if let delay, delay.isFinite, delay >= 0 { return delay <= 30 ? delay : nil }
+        }
+        return pow(2, Double(attempt)) + Double.random(in: 0...0.25)
+    }
+    private static func sendWithServiceRetry(_ request: URLRequest, session: URLSession) async throws -> (Data, HTTPURLResponse) {
+        for attempt in 0...2 {
+            try Task.checkCancellation()
+            let pair: (Data, URLResponse)
+            do { pair = try await session.data(for: request) }
+            catch { try Task.checkCancellation(); throw error }
+            try Task.checkCancellation()
+            guard let response = pair.1 as? HTTPURLResponse else { throw CoreError.invalidResponse }
+            if let delay = serviceRetryDelay(response, attempt: attempt) {
+                try await Task.sleep(for: .seconds(delay))
+                continue
+            }
+            guard (200...299).contains(response.statusCode) else { throw CoreError.provider(response.statusCode) }
+            return (pair.0, response)
+        }
+        throw CoreError.provider(503)
+    }
     public static func availableGeminiModels(token: String, session: URLSession = .shared) async throws -> [String] {
         var request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models")!)
         request.setValue(token, forHTTPHeaderField: "x-goog-api-key")
         request.timeoutInterval = 30
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw CoreError.invalidResponse }
-        guard (200...299).contains(http.statusCode) else { throw CoreError.provider(http.statusCode) }
+        let (data, _) = try await sendWithServiceRetry(request, session: session)
         struct Models: Decodable {
             struct Model: Decodable { var name: String; var supportedGenerationMethods: [String]? }
             var models: [Model]
@@ -113,9 +146,7 @@ public enum CloudClient {
     }
     public static func complete(connection: CloudConnection, token: String, turns: [ChatTurn], context: String, diagram: Architecture, canvasScene: String? = nil, attachments: [ChatAttachment] = [], session: URLSession = .shared, weatherContext: Bool = false) async throws -> ModelReply {
         let request = try request(connection: connection, token: token, turns: turns, context: context, diagram: diagram, canvasScene: canvasScene, attachments: attachments, weatherContext: weatherContext)
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw CoreError.invalidResponse }
-        guard (200...299).contains(http.statusCode) else { throw CoreError.provider(http.statusCode) }
+        let (data, _) = try await sendWithServiceRetry(request, session: session)
         guard data.count < 2_000_000,
               let envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let choices = envelope["choices"] as? [[String: Any]], let choice = choices.first,

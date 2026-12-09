@@ -153,6 +153,9 @@ public enum CoreError: LocalizedError {
         case .invalidResponse: "The model did not return the expected response. Try another model or retry."
         case .invalidEndpoint: "Use an HTTPS chat-completions endpoint (HTTP is allowed only for localhost)."
         case .missingConnection: "Add your cloud connection in Settings first."
+        case .provider(503): "The cloud provider is temporarily unavailable (HTTP 503). Please try again shortly."
+        case .provider(let status) where status == 401 || status == 403: "The cloud provider rejected access (HTTP \(status)). Check your saved API key and its permissions."
+        case .provider(429): "The cloud provider's rate or quota limit was reached (HTTP 429). Wait before retrying or check your usage limits."
         case .provider(let status): "Cloud request failed (HTTP \(status)). Check your credentials, model, and quota."
         case .emptyProject: "No supported source files were found in this folder."
         }
