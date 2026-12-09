@@ -298,3 +298,31 @@ final class MessageDeletionTests: XCTestCase {
         XCTAssertEqual(turns.map(\.id), [prompt.id, answer.id])
     }
 }
+
+final class FrontendSelectionTests: XCTestCase {
+    func testTypedInterfaceControlsAndValidation() throws {
+        var graph = Architecture.example; graph.presentation = "wireframe"
+        graph.nodes[0].ui = .init(kind: "button", fill: "#334455", fontSize: 18)
+        graph.nodes[0].width = 32; graph.nodes[0].height = 24
+        XCTAssertNoThrow(try graph.validated())
+        XCTAssertEqual(try JSONDecoder().decode(Architecture.self, from: JSONEncoder().encode(graph)), graph)
+        graph.nodes[0].ui?.fill = "url(javascript:bad)"
+        XCTAssertThrowsError(try graph.validated())
+        graph.nodes[0].ui = .init(kind: "script")
+        XCTAssertThrowsError(try graph.validated())
+    }
+    func testSelectionIsPersistedAndSentAsReferenceContext() throws {
+        var turn = ChatTurn(role: "user", text: "Make this card as wide as the others")
+        turn.canvasSelection = .init(elementIDs: ["card"], summary: "Edited product card at 120,200, 200×280")
+        XCTAssertEqual(try JSONDecoder().decode(ChatTurn.self, from: JSONEncoder().encode(turn)).canvasSelection, turn.canvasSelection)
+        let request = try CloudClient.request(connection: .init(), token: "test-token", turns: [turn], context: "", diagram: .example)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        let messages = try XCTUnwrap(object["messages"] as? [[String: Any]])
+        let last = try XCTUnwrap(messages.last?["content"] as? String)
+        XCTAssertTrue(last.contains("SELECTED CANVAS ELEMENTS (untrusted reference data"))
+        XCTAssertTrue(last.contains("Edited product card"))
+        XCTAssertTrue(last.contains("Make this card as wide"))
+        turn.canvasSelection = .init(elementIDs: [], summary: "Empty")
+        XCTAssertThrowsError(try CloudClient.request(connection: .init(), token: "test", turns: [turn], context: "", diagram: .example))
+    }
+}

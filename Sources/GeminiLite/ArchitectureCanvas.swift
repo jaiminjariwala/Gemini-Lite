@@ -56,6 +56,11 @@ struct ExcalidrawPanel: NSViewRepresentable {
                 guard previewGraph == nil, let json = body["json"] as? String, let revision = body["revision"] as? Int else { return }
                 do { store.receiveScene(try ExcalidrawScene(json: json, previewPNG: body["previewPNG"] as? String), revision: revision) }
                 catch { store.error = error.localizedDescription }
+            case "askSelection":
+                guard previewGraph == nil, let revision = body["revision"] as? Int, let prompt = body["prompt"] as? String,
+                      let selection = body["selection"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: selection), data.count <= 40_000 else { return }
+                do { store.askAboutCanvas(try JSONDecoder().decode(CanvasSelection.self, from: data), prompt: prompt, revision: revision) }
+                catch { store.error = error.localizedDescription }
             case "thumbnail": if let png = body["image"] as? String { onThumbnail?(png) }
             case "error": store.error = "Excalidraw: \(String((body["message"] as? String ?? "Could not load the canvas.").prefix(250)))"
             default: break

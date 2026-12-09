@@ -1,5 +1,6 @@
+import {diagramColors} from './diagram-style.mjs';
 import {nodeTitle} from './flows.mjs';
-const palette={'#a5d8ff':'blue','#b2f2bb':'green','#ffec99':'yellow','#ffc9c9':'pink','#d0bfff':'purple','#ffd8a8':'orange','#f1f3f5':'neutral'};
+const palette={...Object.fromEntries(Object.entries(diagramColors).map(([name,hex])=>[hex,name])),'#a5d8ff':'blue','#b2f2bb':'green','#ffec99':'yellow','#ffc9c9':'pink','#d0bfff':'purple','#ffd8a8':'orange','#f1f3f5':'neutral'};
 export function editedGraph(elements){
  const live=elements.filter(e=>!e.isDeleted),bases=live.filter(e=>e.id===e.customData?.codexNodeID),containers=live.filter(e=>e.id===e.customData?.codexGroupID);
  const ids=new Set([...bases,...containers].map(e=>e.id));

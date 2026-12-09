@@ -1,4 +1,5 @@
-import {diagramStyle} from './diagram-style.mjs';
+import {interfaceElements} from './interface.mjs';
+import {diagramStyle,nodeFill,groupFill} from './diagram-style.mjs';
 import {compoundLayout} from './layout.mjs';
 import { serviceFiles } from './service-icons.mjs';
 
@@ -111,6 +112,7 @@ export function wireframeSkeleton(graph) {
  const nodes=(graph.nodes||[]).map(n=>({...n,width:n.width||240,height:n.height||100,y:n.y+80}));
  // Paint screen and panel boundaries first, then their contained controls.
  for(const node of [...nodes].sort((a,b)=>b.width*b.height-a.width*a.height)){
+  if(node.ui?.kind){result.push(...interfaceElements(node));continue;}
   const groupIds=[node.id+'-wireframe'];
   result.push({id:node.id,type:node.shape==='circle'||node.shape==='ellipse'?'ellipse':'rectangle',x:node.x,y:node.y,width:node.width,height:node.height,strokeColor:'#42474d',strokeWidth:1.6,backgroundColor:'#ffffff',fillStyle:'solid',roughness:.4,roundness:node.shape==='roundedRectangle'?{type:3}:null,groupIds,customData:{wireframeNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail}});
   const nearby=nodes.filter(n=>n.id!==node.id&&n.x>node.x&&n.x<node.x+node.width&&n.y<node.y+42&&n.y+n.height>node.y+10);
@@ -136,7 +138,7 @@ export async function skeletonForGraph(graph) {
   const common = {strokeColor:'#252525',strokeWidth:grouped?1.5:2.2,roughness:grouped?0:0.2,fillStyle:'solid'};
   const groupDepth=group=>{let depth=0,parent=group.parentID;while(parent){depth++;parent=laid.groups.find(g=>g.id===parent)?.parentID;}return depth;};
   for(const group of [...(laid.groups||[])].sort((a,b)=>groupDepth(a)-groupDepth(b))){
-    result.push({...common,id:group.id,type:'rectangle',x:group.x,y:group.y,width:group.width,height:group.height,roundness:{type:3},backgroundColor:diagramStyle.group,roughness:0,strokeWidth:1.5,customData:{codexGroupID:group.id,parentID:group.parentID}});
+    result.push({...common,id:group.id,type:'rectangle',x:group.x,y:group.y,width:group.width,height:group.height,roundness:{type:3},backgroundColor:groupFill(group),roughness:0,strokeWidth:1.5,customData:{codexGroupID:group.id,parentID:group.parentID,title:group.title,color:group.color}});
     result.push({id:`${group.id}-heading`,type:'text',x:group.x+24,y:group.y+17,text:group.title,fontFamily,fontSize:25,strokeColor:'#252525',customData:{codexGroupID:group.id}});
   }
   for (const edge of laid.edges) {
@@ -152,7 +154,7 @@ export async function skeletonForGraph(graph) {
   }
   for (const node of laid.nodes) {
     const service=serviceFor(node),groupIds=[node.id+'-group'];
-    const customData={codexNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail,parentID:node.parentID};
+    const customData={codexNodeID:node.id,title:node.title,service:node.service,responsibilities:node.detail,parentID:node.parentID,color:node.color};
     if (service.cloud) {
       // Invisible bindable hit area, exactly the size of the service icon.
       // The cloud icon itself is the visual node; there is no visible blue box.
@@ -164,7 +166,7 @@ export async function skeletonForGraph(graph) {
       const client = service.key==='client';
       const shape=node.shape==='circle'||node.shape==='ellipse'?'ellipse':node.shape==='diamond'?'diamond':node.shape==='rectangle'||node.shape==='roundedRectangle'?'rectangle':client?'ellipse':'rectangle';
       result.push({...common,id:node.id,type:shape,x:node.x,y:node.y,width:node.width,height:node.height,
-        roundness:shape==='rectangle'&&node.shape!=='rectangle'?{type:3}:null,backgroundColor:diagramStyle.node,groupIds,customData,
+        roundness:shape==='rectangle'&&node.shape!=='rectangle'?{type:3}:null,backgroundColor:nodeFill(node),groupIds,customData,
         label:{text:wrap(node.title,18,3),fontFamily,fontSize:grouped?20:24,textAlign:'center',verticalAlign:'middle'}});
       if (!client && node.title.toLowerCase()!==service.name.toLowerCase()) result.push({id:`${node.id}-service`,type:'text',x:node.x+12,y:node.y+node.height+16,text:wrap(service.name,26,2),fontFamily,fontSize:18,strokeColor:'#666666',groupIds,customData});
     }

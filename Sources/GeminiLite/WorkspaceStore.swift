@@ -57,6 +57,7 @@ enum Credentials {
     @Published var selectedFile: String?
     @Published var attachments: [ChatAttachment] = []
     @Published var draft = ""
+    @Published var canvasSelection: CanvasSelection?
     @Published var error: String?
     @Published var isSending = false
     @Published var isImporting = false
@@ -173,7 +174,7 @@ enum Credentials {
         }
         persist()
     }
-    private func resetContext() { chatPresentationID = UUID(); workspaceVisible = false; pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = "" }
+    private func resetContext() { chatPresentationID = UUID(); workspaceVisible = false; pendingConnectionSend = nil; canvasRevision += 1; canvasScene = nil; activeProposalID = nil; project = nil; projectAttachedToComposer = false; selectedFiles = []; selectedFile = nil; attachments = []; draft = ""; canvasSelection = nil }
     func apply(_ proposal: Architecture) {
         do { _ = try proposal.validated(); graph = proposal; canvasScene = nil; canvasRevision += 1; activeProposalID = nil; pane = "Architecture"; scheduleSave() } catch { self.error = error.localizedDescription }
     }
@@ -209,12 +210,12 @@ enum Credentials {
         guard png.hasPrefix("data:image/png;base64,"), png.utf8.count < 3_000_000 else { return }
         for i in turns.indices {
             if let j = turns[i].diagrams?.firstIndex(where: { $0.id == proposalID }) {
-                guard turns[i].diagrams?[j].previewPNG != png || turns[i].diagrams?[j].previewStyleVersion != 10 else { return }
-                turns[i].diagrams?[j].previewPNG = png; turns[i].diagrams?[j].previewStyleVersion = 10; scheduleSave(); return
+                guard turns[i].diagrams?[j].previewPNG != png || turns[i].diagrams?[j].previewStyleVersion != 11 else { return }
+                turns[i].diagrams?[j].previewPNG = png; turns[i].diagrams?[j].previewStyleVersion = 11; scheduleSave(); return
             }
             if turns[i].id == proposalID {
-                guard turns[i].previewPNG != png || turns[i].previewStyleVersion != 10 else { return }
-                turns[i].previewPNG = png; turns[i].previewStyleVersion = 10; scheduleSave(); return
+                guard turns[i].previewPNG != png || turns[i].previewStyleVersion != 11 else { return }
+                turns[i].previewPNG = png; turns[i].previewStyleVersion = 11; scheduleSave(); return
             }
         }
     }
@@ -289,6 +290,15 @@ enum Credentials {
             send()
         }
     }
+    func askAboutCanvas(_ selection: CanvasSelection, prompt: String, revision: Int) {
+        guard revision == canvasRevision, !isSending else { error = "The canvas changed or a reply is still running. Select the element again and retry."; return }
+        guard draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, attachments.isEmpty else { error = "Send or clear the draft in the main composer before asking about this selection."; return }
+        let question = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, question.count <= 4000 else { return }
+        do { canvasSelection = try selection.validated() } catch { self.error = error.localizedDescription; return }
+        draft = question
+        send()
+    }
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (!text.isEmpty || !attachments.isEmpty), !isSending, !isReadingAttachments else { return }
@@ -312,7 +322,9 @@ enum Credentials {
         let prompt = text.isEmpty ? "Help me understand the attached files." : text
         var userTurn = ChatTurn(role: "user", text: prompt)
         userTurn.attachments = sentAttachments.map(\.label)
-        turns.append(userTurn); draft = ""; attachments = []; isSending = true
+        let sentSelection = canvasSelection
+        userTurn.canvasSelection = sentSelection
+        turns.append(userTurn); draft = ""; attachments = []; canvasSelection = nil; isSending = true
         if let i = conversations.firstIndex(where: { $0.id == activeID }), conversations[i].title == "New chat" { conversations[i].title = String(prompt.prefix(55)) }
         let sentTurns = turns, sentGraph = graph, sentContext = selectedSource, config = connection
         persist()
@@ -343,11 +355,11 @@ enum Credentials {
                     else { pane = "Architecture"; workspaceVisible = true }
                 }
             } catch is CancellationError {
-                draft = text; attachments = sentAttachments
+                draft = text; attachments = sentAttachments; canvasSelection = sentSelection
                 if turns.last?.id == userTurn.id { turns.removeLast() }
             } catch {
                 if !Task.isCancelled {
-                    draft = text; attachments = sentAttachments
+                    draft = text; attachments = sentAttachments; canvasSelection = sentSelection
                     if turns.last?.id == userTurn.id { turns.removeLast() }
                     self.error = error.localizedDescription
                 }

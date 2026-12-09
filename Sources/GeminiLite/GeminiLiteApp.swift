@@ -174,7 +174,7 @@ struct WorkspaceView: View {
                                         if let files = turn.attachments, !files.isEmpty {
                                             ForEach(files) { file in Label(file.name, systemImage: file.kind == "image" ? "photo" : "doc.text").font(.ui(size: 11)).foregroundStyle(.secondary) }
                                         }
-                                        HStack { Spacer(minLength: 30); Text(turn.text).font(.ui(size: 13)).padding(14).background(Design.subtle, in: RoundedRectangle(cornerRadius: 14)).textSelection(.enabled)
+                                        HStack { Spacer(minLength: 30); Text((turn.canvasSelection == nil ? "" : "▧ Canvas selection\n\n") + turn.text).font(.ui(size: 13)).padding(14).background(Design.subtle, in: RoundedRectangle(cornerRadius: 14)).textSelection(.enabled)
                                             .contextMenu {
                                                 Button(role: .destructive) { store.deleteMessage(turn.id) } label: { Label("Delete", systemImage: "trash") }
                                                     .disabled(store.isSending)
@@ -187,7 +187,7 @@ struct WorkspaceView: View {
                                     ForEach(turn.diagramArtifacts) { artifact in
                                         let active = store.activeProposalID == artifact.id
                                         let scene = active ? store.canvasScene : artifact.scene
-                                        DiagramProposal(diagram: artifact.diagram, useCachedPreview: artifact.previewStyleVersion == 10 || scene?.previewStyleVersion == 10, png: scene?.previewStyleVersion == 10 ? (scene?.previewPNG ?? artifact.previewPNG) : artifact.previewPNG, onThumbnail: { store.cacheThumbnail($0, proposalID: artifact.id) }) {
+                                        DiagramProposal(diagram: artifact.diagram, useCachedPreview: artifact.previewStyleVersion == 11 || scene?.previewStyleVersion == 11, png: scene?.previewStyleVersion == 11 ? (scene?.previewPNG ?? artifact.previewPNG) : artifact.previewPNG, onThumbnail: { store.cacheThumbnail($0, proposalID: artifact.id) }) {
                                             store.openDiagram(artifact.diagram, proposalID: artifact.id)
                                         }
                                     }
@@ -209,6 +209,14 @@ struct WorkspaceView: View {
                 }
             }
             .id(store.chatPresentationID)
+            if let selection = store.canvasSelection {
+                HStack(spacing: 7) {
+                    Image(systemName: "selection.pin.in.out")
+                    Text("Canvas selection · \(selection.elementIDs.count) elements").lineLimit(1)
+                    Spacer()
+                    Button { store.canvasSelection = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Remove canvas selection")
+                }.font(.ui(size: 11)).foregroundStyle(Design.muted).padding(.horizontal, 20).padding(.bottom, 8)
+            }
             if !store.attachments.isEmpty || store.projectAttachedToComposer {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {

@@ -7,6 +7,7 @@ const out = path.join(root,'../Sources/GeminiLite/Resources/Excalidraw');
 await rm(out,{recursive:true,force:true}); await mkdir(out,{recursive:true});
 await build({entryPoints:[path.join(root,'src/main.jsx')],bundle:true,minify:true,conditions:['production'],format:'iife',target:['safari17'],outfile:path.join(out,'app.js'),define:{'process.env.NODE_ENV':'"production"'},loader:{'.woff2':'file','.woff':'file','.ttf':'file'},assetNames:'assets/[name]-[hash]',legalComments:'linked'});
 await cp(path.join(root,'node_modules/@excalidraw/excalidraw/dist/prod/fonts'),path.join(out,'fonts'),{recursive:true});
+await cp(path.join(root,'../Sources/GeminiLite/Resources/Inter-LICENSE.txt'),path.join(out,'Inter-LICENSE.txt'));
 await cp(path.join(root,'EXCALIDRAW-LICENSE.txt'),path.join(out,'EXCALIDRAW-LICENSE.txt'));
 await cp(path.join(root,'node_modules/elkjs/LICENSE.md'),path.join(out,'ELK-LICENSE.txt'));
 await writeFile(path.join(out,'ELK-SOURCE.txt'),'Unmodified elkjs 0.12.2, Eclipse Layout Kernel. Source: https://github.com/kieler/elkjs/tree/0.12.2\nDistributed under EPL-2.0; see ELK-LICENSE.txt.\n');

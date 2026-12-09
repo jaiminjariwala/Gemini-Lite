@@ -7,6 +7,7 @@ import { skeletonForGraph, safeAppState, filesForGraph } from './scene.mjs';
 import {upgradeServiceImages} from './icon-upgrade.mjs';
 import {editedGraph,managedElementIDs} from './arrange.mjs';
 import {restyleDiagram} from './diagram-style.mjs';
+import { SelectionAsk } from './SelectionAsk.jsx';
 import { FlowPlayer } from './FlowPlayer.jsx';
 import { placeServicePopover, selectedService } from './service-popover.mjs';
 
@@ -23,7 +24,7 @@ async function preview(elements, files = {}) {
   return await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
 }
 function sceneJSON() {
-  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:10, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
+  return JSON.stringify({ type:'excalidraw', version:2, renderVersion:11, source:'Gemini Lite', elements:api.getSceneElements(), appState:safeAppState(api.getAppState()), files:api.getFiles() });
 }
 async function publish(includePreview = false) {
   if (!api || loading || mode !== 'editor') return null;
@@ -43,7 +44,7 @@ window.nativeCanvas = {
     const files = saved ? {...saved.files} : filesForGraph(payload.graph);
     let elements = saved ? restoreElements(saved.elements, null) : await toElements(payload.graph);
     elements=upgradeServiceImages(elements,files);
-    if(!saved||!saved.renderVersion||saved.renderVersion<10)elements=restyleDiagram(elements);
+    if(!saved||!saved.renderVersion||saved.renderVersion<11)elements=restyleDiagram(elements);
     if(generation!==loadGeneration)return "superseded";
     selectedDetail = null; dismissedDetail = null; updateDetail?.(null);
     // Export loads the scene fonts before dimensions and the editor cache are built.
@@ -144,7 +145,7 @@ function App() {
     return()=>{window.removeEventListener('pointerdown',down,true);window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',up,true);window.removeEventListener('wheel',wheel,true);};
   },[]);
   useEffect(()=>{
-    const close = event => { if(event.key==='Escape' && selectedDetail) { event.stopImmediatePropagation(); closeDetail(); } };
+    const close = event => { if(document.querySelector('.selection-ask form'))return; if(event.key==='Escape' && selectedDetail) { event.stopImmediatePropagation(); closeDetail(); } };
     window.addEventListener('keydown',close,true);return()=>window.removeEventListener('keydown',close,true);
   },[]);
   return <><Excalidraw
@@ -158,7 +159,7 @@ function App() {
     onPointerUp={()=>{const current=detailRevision;requestAnimationFrame(()=>{if(!pointerDragged && current===detailRevision && api && !loading && mode==='editor')showServiceDetails(api.getSceneElements(),api.getAppState(),true);});}}
     UIOptions={{canvasActions:{loadScene:false, saveToActiveFile:false, export:false, saveAsImage:true, toggleTheme:false}}}
     initialData={{appState:{viewBackgroundColor:'#ffffff',currentItemFontFamily:1,currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'#a5d8ff',currentItemFillStyle:'solid',currentItemRoughness:0.65}}}
-  />{mode==='editor'&&<button className="arrange-diagram flow-controls" aria-label="Arrange diagram" onClick={()=>void window.nativeCanvas.arrange().catch(e=>post({type:'error',message:e.message}))}>Arrange</button>}{mode === 'editor' && <FlowPlayer editor={editor} epoch={epoch}/>} {mode === 'editor' && detail && <div className="service-selection-ring" aria-hidden="true" style={{left:detail.highlight.left-4,top:detail.highlight.top-4,width:detail.highlight.right-detail.highlight.left+8,height:detail.highlight.bottom-detail.highlight.top+8}}/>}{mode === 'editor' && detail && <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top,maxHeight:detail.maxHeight}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>
+  />{mode==='editor'&&<SelectionAsk editor={editor} inspection={()=>selectedDetail?.codexNodeID} revision={()=>revision} onAsk={post} epoch={epoch}/>} {mode==='editor'&&<button className="arrange-diagram flow-controls" aria-label="Arrange diagram" onClick={()=>void window.nativeCanvas.arrange().catch(e=>post({type:'error',message:e.message}))}>Arrange</button>}{mode === 'editor' && <FlowPlayer editor={editor} epoch={epoch}/>} {mode === 'editor' && detail && <div className="service-selection-ring" aria-hidden="true" style={{left:detail.highlight.left-4,top:detail.highlight.top-4,width:detail.highlight.right-detail.highlight.left+8,height:detail.highlight.bottom-detail.highlight.top+8}}/>}{mode === 'editor' && detail && <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top,maxHeight:detail.maxHeight}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>
     <header><div><strong>{detail.title || detail.service}</strong><span>{detail.service}</span></div><button type="button" aria-label="Close service explanation" onClick={closeDetail}>×</button></header>
     <div className="service-detail-scroll" tabIndex={0}><p>{detail.responsibilities || 'No explanation was included with this diagram. Ask Gemini why this service is needed.'}</p></div>
   </aside>}</>;
