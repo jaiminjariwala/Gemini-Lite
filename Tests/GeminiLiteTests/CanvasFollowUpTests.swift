@@ -109,6 +109,42 @@ private final class FollowUpProtocol: URLProtocol, @unchecked Sendable {
         XCTAssertEqual(store.graph.title, originalTitle)
         XCTAssertNotNil(store.turns.last?.diagramArtifacts.first)
     }
+    func testCloudSwitchStaysInCurrentComparisonAndRestoresCanvas() async throws {
+        let store = store()
+        func artifact(_ provider: String) throws -> DiagramArtifact {
+            var graph = Architecture.example
+            graph.title = provider
+            let json = """
+            {"provider":"\(provider)","comparisonID":"deployment","rationale":"Example choice","recommended":false}
+            """
+            graph.cloudVariant = try JSONDecoder().decode(CloudDiagramVariant.self, from: Data(json.utf8))
+            return DiagramArtifact(diagram: graph)
+        }
+        let google = try artifact("gcp"), aws = try artifact("aws"), azure = try artifact("azure")
+        var comparison = ChatTurn(role: "assistant", text: "Comparison")
+        comparison.diagrams = [google, aws]
+        var unrelated = ChatTurn(role: "assistant", text: "A different comparison with the same model-generated ID")
+        unrelated.diagrams = [azure]
+        store.turns = [comparison, unrelated]
+
+        store.openDiagram(google.diagram, proposalID: google.id)
+        for _ in 0..<100 where store.activeProposalID != google.id { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(store.canvasCloudVariants.map(\.id), [google.id, aws.id])
+        let googleRevision = store.canvasRevision
+        let savedScene = try ExcalidrawScene(json: #"{"elements":[]}"#)
+        store.receiveScene(savedScene, revision: googleRevision)
+
+        store.switchCloudVariant(to: azure.id, revision: googleRevision)
+        store.switchCloudVariant(to: aws.id, revision: googleRevision - 1)
+        XCTAssertEqual(store.activeProposalID, google.id)
+        store.switchCloudVariant(to: aws.id, revision: googleRevision)
+        for _ in 0..<100 where store.activeProposalID != aws.id { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(store.activeProposalID, aws.id)
+
+        store.switchCloudVariant(to: google.id, revision: store.canvasRevision)
+        for _ in 0..<100 where store.activeProposalID != google.id { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(store.canvasScene, savedScene)
+    }
     func testMainComposerFailureStillRestoresItsOwnInput() async throws {
         let store = store(failing: true)
         store.send()

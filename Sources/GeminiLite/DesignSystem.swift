@@ -39,10 +39,6 @@ struct ChromeButton: View {
         Button(action: action) { Image(systemName: symbol).font(.system(size: 15, weight: .regular)).foregroundStyle(Design.muted).frame(width: 28, height: 28).background(active ? Design.subtle : .clear, in: RoundedRectangle(cornerRadius: 8)) }.buttonStyle(.plain).help(help)
     }
 }
-struct ThinDivider: View {
-    var vertical = false
-    var body: some View { Rectangle().fill(Design.adaptive(light: 0xc8c8cf, dark: 0x38383e)).frame(width: vertical ? 0.25 : nil, height: vertical ? nil : 0.5) }
-}
 struct WorkspaceFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration.font(.ui(size: 12)).textFieldStyle(.plain).padding(.horizontal, 8).padding(.vertical, 6)

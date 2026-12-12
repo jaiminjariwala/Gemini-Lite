@@ -26,14 +26,18 @@ import UniformTypeIdentifiers
     }
 }
 struct WorkspaceView: View {
+    @Environment(\.displayScale) private var displayScale
     @EnvironmentObject var store: WorkspaceStore
     @EnvironmentObject var account: NativeAccountStore
     @State private var sidebarVisible = true
     @State private var dictationOriginal = ""
     private let darkMode = false
+    private let chatColumnWidth: CGFloat = 560
+    private let chatColumnInset: CGFloat = 14
     @StateObject private var speech = SpeechInput()
     @State private var dropTargeted = false
     @State private var composerHeight: CGFloat = 32
+    @State private var composerDockHeight: CGFloat = 56
     @AppStorage("native.sidebarWidth") private var savedSidebarWidth: Double = 240
     @AppStorage("native.workspaceWidth") private var savedWorkspaceWidth: Double = 580
     @State private var sidebarDragWidth: CGFloat?
@@ -43,7 +47,8 @@ struct WorkspaceView: View {
     var body: some View {
         GeometryReader { geometry in
             let navWidth: CGFloat = sidebarVisible ? min(max(180, savedSidebarWidth), min(420, geometry.size.width - 620)) : 0
-            let projectWidth: CGFloat = store.workspaceVisible ? min(max(300, savedWorkspaceWidth), geometry.size.width - navWidth - 320) : 0
+            let requestedWidth: CGFloat = store.workspaceVisible ? min(max(300, savedWorkspaceWidth), geometry.size.width - navWidth - 320) : 0
+            let projectWidth = (requestedWidth * displayScale).rounded() / displayScale
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     HStack(spacing: 0) {
@@ -53,7 +58,6 @@ struct WorkspaceView: View {
                     }.frame(width: sidebarVisible ? navWidth : 115)
                     Spacer(minLength: 0)
                     if store.workspaceVisible {
-                        ThinDivider(vertical: true)
                         HStack(spacing: 4) {
                             ForEach(["Architecture", "Files"], id: \.self) { pane in
                                 Button { store.pane = pane } label: {
@@ -64,17 +68,16 @@ struct WorkspaceView: View {
                             }
                             Spacer(minLength: 0)
                             ChromeButton(symbol: "sidebar.right", help: "Hide workspace", active: true) { store.workspaceVisible = false }
-                        }.padding(.horizontal, 5).frame(width: projectWidth - 0.25)
+                        }.padding(.horizontal, 5).frame(width: projectWidth)
                     } else {
                         ChromeButton(symbol: "sidebar.right", help: "Show workspace") { store.workspaceVisible = true }
                     }
                 }.frame(height: 38)
                 HStack(spacing: 0) {
                     if sidebarVisible { sidebar.frame(width: navWidth) }
-                    chat.frame(maxWidth: 560).frame(maxWidth: .infinity)
+                    chat.frame(maxWidth: .infinity)
                     if store.workspaceVisible {
-                        ThinDivider(vertical: true)
-                        Group { if store.pane == "Architecture" { ExcalidrawPanel(theme: darkMode ? "dark" : "light") } else { fileWorkspace } }.frame(width: projectWidth - 0.25)
+                        Group { if store.pane == "Architecture" { ExcalidrawPanel(theme: darkMode ? "dark" : "light") } else { fileWorkspace } }.frame(width: projectWidth)
                     }
                 }
             }
@@ -83,6 +86,17 @@ struct WorkspaceView: View {
                     if sidebarVisible { SidebarBackdrop().frame(width: navWidth) }
                     Design.background
                 }.ignoresSafeArea()
+            }
+            .overlay(alignment: .trailing) {
+                if store.workspaceVisible {
+                    // One physical pixel over both rows, independent of WebKit layout.
+                    Rectangle()
+                        .fill(Design.adaptive(light: 0xc8c8cf, dark: 0x38383e))
+                        .frame(width: 1 / displayScale)
+                        .frame(width: projectWidth, alignment: .leading)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             .overlay(alignment: .topLeading) {
                 PanelResizeHandle(label: "Resize chat sidebar") { translation in
@@ -125,9 +139,27 @@ struct WorkspaceView: View {
         .background(WindowTransparency().frame(width: 0, height: 0))
         .foregroundStyle(Design.text).font(.ui(size: 13.5))
         .ignoresSafeArea(.container, edges: .top).preferredColorScheme(darkMode ? .dark : .light)
-        .sheet(isPresented: $store.showSettings) { ConnectionSheet().environmentObject(store) }
-        .sheet(isPresented: $account.showAccount) { AccountSheet().environmentObject(account).environmentObject(store) }
+        .disabled(store.showSettings || account.showAccount)
+        .accessibilityHidden(store.showSettings || account.showAccount)
+        .overlay {
+            if store.showSettings || account.showAccount {
+                ZStack {
+                    Color.black.opacity(0.16).ignoresSafeArea()
+                        .onTapGesture {
+                            if account.showAccount { account.showAccount = false }
+                            else { store.showSettings = false }
+                        }
+                    if account.showAccount {
+                        AccountSheet()
+                    } else {
+                        ConnectionSheet()
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $store.showProject) { ProjectReview().environmentObject(store) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in store.checkLiveWeather() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in store.checkLiveWeather() }
         .alert("Gemini Lite", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("OK") { store.error = nil } } message: { Text(store.error ?? "") }
     }
     private var sidebar: some View {
@@ -141,15 +173,35 @@ struct WorkspaceView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(store.chatHistory) { chat in
-                        Button { store.openChat(chat) } label: { HStack(spacing: 9) { Text(chat.title).font(.ui(size: 13)).lineLimit(1); Spacer(minLength: 0) }.padding(.horizontal, 12).frame(height: 36).background { if chat.id == store.activeID { RoundedRectangle(cornerRadius: 11).fill(.white.opacity(darkMode ? 0.10 : 0.24)).overlay(RoundedRectangle(cornerRadius: 11).stroke(.white.opacity(darkMode ? 0.20 : 0.65), lineWidth: 0.7)).shadow(color: .black.opacity(0.025), radius: 5, y: 2) } } }.buttonStyle(.plain).disabled(store.isSending)
-                            .contextMenu { Button("Delete chat", role: .destructive) { store.deleteChat(chat.id) } }
+                        Button { store.openChat(chat.id) } label: {
+                            Text(chat.title)
+                                .font(.ui(size: 13))
+                                .lineLimit(1)
+                                .padding(.horizontal, 12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(height: 36)
+                                .background {
+                                    if chat.id == store.activeID {
+                                        RoundedRectangle(cornerRadius: 11)
+                                            .fill(.white.opacity(darkMode ? 0.10 : 0.24))
+                                            .overlay(RoundedRectangle(cornerRadius: 11)
+                                                .stroke(.white.opacity(darkMode ? 0.20 : 0.65), lineWidth: 0.7))
+                                            .shadow(color: .black.opacity(0.025), radius: 5, y: 2)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(store.isSending)
+                        .accessibilityAddTraits(chat.id == store.activeID ? .isSelected : [])
+                        .contextMenu { Button("Delete chat", role: .destructive) { store.deleteChat(chat.id) } }
                     }
                 }.padding(.horizontal, 8).padding(.top, 18)
             }
             Spacer(minLength: 0)
             HStack(spacing: 3) {
                 Button { account.showAccount = true } label: {
-                    HStack(spacing: 9) {
+                    HStack(spacing: 5) {
                         AccountAvatar(user: account.user, size: 23)
                         Text(account.displayName).font(.ui(size: 13)).lineLimit(1)
                         Spacer(minLength: 0)
@@ -160,13 +212,10 @@ struct WorkspaceView: View {
         }
     }
     private var chat: some View {
-        VStack(spacing: 0) {
+        ZStack(alignment: .bottom) {
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    // Weather cards have variable heights and native video views.
-                    // Measure the complete conversation so restored scroll offsets
-                    // cannot land beyond an estimated lazy content height.
-                    VStack(alignment: .leading, spacing: 24) {
+                    LazyVStack(alignment: .leading, spacing: 24) {
                         ForEach(store.turns) { turn in
                             VStack(alignment: .leading, spacing: 14) {
                                 if turn.role == "user" {
@@ -174,45 +223,61 @@ struct WorkspaceView: View {
                                         if let files = turn.attachments, !files.isEmpty {
                                             ForEach(files) { file in Label(file.name, systemImage: file.kind == "image" ? "photo" : "doc.text").font(.ui(size: 11)).foregroundStyle(.secondary) }
                                         }
-                                        HStack { Spacer(minLength: 30); Text((turn.canvasSelection == nil ? "" : "▧ Canvas selection\n\n") + turn.text).font(.ui(size: 13)).padding(14).background(Design.subtle, in: RoundedRectangle(cornerRadius: 14)).textSelection(.enabled)
-                                            .contextMenu {
-                                                Button(role: .destructive) { store.deleteMessage(turn.id) } label: { Label("Delete", systemImage: "trash") }
-                                                    .disabled(store.isSending)
-                                                    .help("Delete this message and its response")
-                                            } }
+                                        HStack {
+                                            Spacer(minLength: 30)
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                if let selection = turn.canvasSelection, selection.area == nil {
+                                                    Text(verbatim: selection.displayTitle)
+                                                        .font(.ui(size: 12, weight: .medium))
+                                                        .foregroundStyle(Design.muted)
+                                                        .lineLimit(1)
+                                                }
+                                                ChatText(
+                                                    markdown: turn.text,
+                                                    sourceID: turn.id,
+                                                    onDelete: store.isSending ? nil : { store.deleteMessage(turn.id) }
+                                                )
+                                            }
+                                            .padding(.horizontal, 14)
+                                            .padding(.vertical, turn.canvasSelection == nil ? 14 : 10)
+                                            .background(Design.subtle, in: RoundedRectangle(cornerRadius: 14))
+                                        }
                                     }.frame(maxWidth: .infinity, alignment: .trailing)
                                 } else {
-                                    if let weather = turn.weather, !weather.days.isEmpty { WeatherCard(snapshot: weather) }
-                                    Text(.init(turn.text)).font(.ui(size: 13)).lineSpacing(5).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                                    ForEach(turn.diagramArtifacts) { artifact in
-                                        let active = store.activeProposalID == artifact.id
-                                        let scene = active ? store.canvasScene : artifact.scene
-                                        DiagramProposal(diagram: artifact.diagram, useCachedPreview: artifact.previewStyleVersion == 12 || scene?.previewStyleVersion == 12, png: scene?.previewStyleVersion == 12 ? (scene?.previewPNG ?? artifact.previewPNG) : artifact.previewPNG, onThumbnail: { store.cacheThumbnail($0, proposalID: artifact.id) }) {
-                                            store.openDiagram(artifact.diagram, proposalID: artifact.id)
-                                        }
+                                    if let weather = turn.weather, !weather.days.isEmpty { WeatherCard(snapshot: weather, refreshing: store.weatherRefreshing.contains(turn.id), refreshError: store.weatherRefreshErrors[turn.id]) { store.refreshWeatherNow(turn.id) } }
+                                    if let statistics = turn.statistics, !statistics.charts.isEmpty {
+                                        StatisticsCard(snapshot: statistics, animateEntry: turn.id == store.newResponseID, refreshing: store.statisticsRefreshing.contains(turn.id), refreshError: store.statisticsRefreshErrors[turn.id], onRefresh: { store.refreshStatistics(turn.id) }, onAsk: { store.draft = $0 })
                                     }
+                                    if turn.statistics == nil {
+                                        ChatText(markdown: turn.text, sourceID: turn.id, rendersMarkdown: true)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .clipped()
+                                    }
+                                    DiagramProposals(artifacts: turn.diagramArtifacts)
                                 }
                             }.id(turn.id)
                         }
                         if store.isSending { HStack(spacing: 9) { ProgressView().controlSize(.small); Text("Thinking…").font(.ui(size: 12)).foregroundStyle(.secondary) } }
-                        Color.clear.frame(height: 1).id("bottom")
-                    }.padding(.horizontal, 14).padding(.vertical, 8)
+                        Color.clear.frame(height: composerDockHeight + 8).id("bottom")
+                    }
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: chatColumnWidth - 2 * chatColumnInset)
+                    .padding(.horizontal, chatColumnInset)
+                    .frame(maxWidth: .infinity)
                 }
                 .defaultScrollAnchor(.bottom)
-                .task {
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    proxy.scrollTo("bottom", anchor: .bottom)
-                }
                 .onChange(of: store.turns.count) { previous, current in
                     if current > previous { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }
             .id(store.chatPresentationID)
+            // The dock overlays the conversation. Only its rounded controls
+            // obscure content; its upper corners remain transparent.
+            VStack(spacing: 0) {
             if let selection = store.canvasSelection {
                 HStack(spacing: 7) {
-                    Image(systemName: "selection.pin.in.out")
-                    Text("Canvas selection · \(selection.elementIDs.count) elements").lineLimit(1)
+                    Text(verbatim: selection.displayTitle).lineLimit(1)
                     Spacer()
                     Button { store.canvasSelection = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Remove canvas selection")
                 }.font(.ui(size: 11)).foregroundStyle(Design.muted).padding(.horizontal, 20).padding(.bottom, 8)
@@ -299,8 +364,22 @@ struct WorkspaceView: View {
                         Button { store.send() } label: { Image(systemName: "arrow.up") }.buttonStyle(SendButtonStyle()).disabled((store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && store.attachments.isEmpty) || speech.busy || store.isReadingAttachments).accessibilityLabel("Send message")
                     }
                 }
-            }.padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 6).background(Design.background, in: RoundedRectangle(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).stroke(Design.adaptive(light: 0xdedee3, dark: 0x3c3c43), lineWidth: 1)).padding(.horizontal, 14).padding(.bottom, 12)
+            }.padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 6).background(Design.background, in: RoundedRectangle(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).stroke(Design.adaptive(light: 0xdedee3, dark: 0x3c3c43), lineWidth: 1)).padding(.horizontal, chatColumnInset).padding(.bottom, 12)
+                // Let content pass behind the upper curve, but cover the
+                // lower curve and the gutter below the floating input.
+                .background(alignment: .bottom) {
+                    Design.background.frame(height: 22 + 12).allowsHitTesting(false)
+                }
+            }
+            .frame(maxWidth: chatColumnWidth)
+            .fixedSize(horizontal: false, vertical: true)
+            .background {
+                GeometryReader { geometry in
+                    Color.clear.preference(key: ComposerDockHeight.self, value: geometry.size.height)
+                }
+            }
         }
+        .onPreferenceChange(ComposerDockHeight.self) { composerDockHeight = $0 }
         .overlay { if dropTargeted { RoundedRectangle(cornerRadius: 16).stroke(Color.accentColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5])).padding(6).allowsHitTesting(false) } }
         .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted) { providers in
             let chatID = store.activeID
@@ -322,6 +401,40 @@ struct WorkspaceView: View {
         SourceWorkspace().environmentObject(store)
     }
 }
+private struct DiagramProposals: View {
+    @EnvironmentObject private var store: WorkspaceStore
+    let artifacts: [DiagramArtifact]
+    var body: some View {
+        ForEach(artifacts) { artifact in
+            if let comparisonID = artifact.diagram.cloudVariant?.comparisonID {
+                let variants = artifacts.filter { $0.diagram.cloudVariant?.comparisonID == comparisonID }
+                if variants.first?.id == artifact.id {
+                    let current = variants.first(where: { $0.id == store.activeProposalID })
+                        ?? variants.first(where: { $0.diagram.cloudVariant?.recommended == true })
+                        ?? artifact
+                    proposal(current).id(current.id)
+                }
+            } else {
+                proposal(artifact)
+            }
+        }
+    }
+
+    private func proposal(_ artifact: DiagramArtifact) -> some View {
+        let scene = store.activeProposalID == artifact.id ? store.canvasScene : artifact.scene
+        return DiagramProposal(
+            diagram: artifact.diagram,
+            useCachedPreview: artifact.previewStyleVersion == ExcalidrawScene.currentPreviewStyleVersion || scene?.previewStyleVersion == ExcalidrawScene.currentPreviewStyleVersion,
+            png: scene?.previewStyleVersion == ExcalidrawScene.currentPreviewStyleVersion ? (scene?.previewPNG ?? artifact.previewPNG) : artifact.previewPNG,
+            onThumbnail: { store.cacheThumbnail($0, proposalID: artifact.id) }
+        ) {
+            store.openDiagram(artifact.diagram, proposalID: artifact.id)
+        }
+    }
+
+
+}
+
 struct DiagramProposal: View {
     @EnvironmentObject var store: WorkspaceStore
     let diagram: Architecture
@@ -345,7 +458,7 @@ struct DiagramProposal: View {
                 }.buttonStyle(.plain)
             } else {
                 ExcalidrawPanel(previewGraph: diagram, onThumbnail: onThumbnail)
-                    .frame(height: 230).allowsHitTesting(false)
+                    .frame(height: diagram.nodes.count > 8 ? 360 : 270).allowsHitTesting(false)
                     .overlay { Color.clear.contentShape(Rectangle()).onTapGesture(perform: onOpen) }
             }
         }
@@ -375,4 +488,9 @@ private struct NewChatIcon: View {
         }
         .accessibilityHidden(true)
     }
+}
+
+private struct ComposerDockHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 56
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

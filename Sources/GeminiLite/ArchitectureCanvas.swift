@@ -5,6 +5,7 @@ import GeminiLiteCore
 /// The official Excalidraw editor, running in the system WebKit engine.
 struct ExcalidrawPanel: NSViewRepresentable {
     @EnvironmentObject var store: WorkspaceStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var theme = "light"
     var previewGraph: Architecture?
     var onThumbnail: ((String) -> Void)?
@@ -18,6 +19,7 @@ struct ExcalidrawPanel: NSViewRepresentable {
         web.setValue(false, forKey: "drawsBackground")
         context.coordinator.webView = web
         context.coordinator.theme = theme
+        context.coordinator.reduceMotion = reduceMotion
         if previewGraph == nil {
             let coordinator = context.coordinator
             store.canvasFlusher = { [weak coordinator] in try await coordinator?.flush() }
@@ -29,6 +31,7 @@ struct ExcalidrawPanel: NSViewRepresentable {
     }
     func updateNSView(_ web: WKWebView, context: Context) {
         context.coordinator.theme = theme
+        context.coordinator.reduceMotion = reduceMotion
         context.coordinator.synchronize()
     }
     static func dismantleNSView(_ web: WKWebView, coordinator: Coordinator) {
@@ -44,6 +47,7 @@ struct ExcalidrawPanel: NSViewRepresentable {
         var loadedRevision: Int?
         var loadedTheme: String?
         var theme = "light"
+        var reduceMotion = false
         init(store: WorkspaceStore, previewGraph: Architecture?, onThumbnail: ((String) -> Void)?) {
             self.store = store; self.previewGraph = previewGraph; self.onThumbnail = onThumbnail
         }
@@ -61,6 +65,16 @@ struct ExcalidrawPanel: NSViewRepresentable {
                       let selection = body["selection"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: selection), data.count <= 40_000 else { return }
                 do { store.askAboutCanvas(try JSONDecoder().decode(CanvasSelection.self, from: data), prompt: prompt, revision: revision) }
                 catch { store.error = error.localizedDescription }
+            case "selectCloudVariant":
+                guard previewGraph == nil, let revision = body["revision"] as? Int,
+                      let id = (body["id"] as? String).flatMap(UUID.init(uuidString:)) else { return }
+                store.switchCloudVariant(to: id, revision: revision)
+            case "openPricing":
+                guard previewGraph == nil, let raw = body["url"] as? String, let url = URL(string: raw),
+                      url.scheme == "https", url.host == "cloud.google.com", url.user == nil, url.password == nil,
+                      url.query == nil, url.fragment == nil,
+                      url.path.hasSuffix("/pricing") || ["/products/calculator", "/vpc/network-pricing"].contains(url.path) else { return }
+                NSWorkspace.shared.open(url)
             case "thumbnail": if let png = body["image"] as? String { onThumbnail?(png) }
             case "error": store.error = "Excalidraw: \(String((body["message"] as? String ?? "Could not load the canvas.").prefix(250)))"
             default: break
@@ -75,7 +89,20 @@ struct ExcalidrawPanel: NSViewRepresentable {
                     let graph = previewGraph ?? store.graph
                     let graphData = try JSONEncoder().encode(graph)
                     let object = try JSONSerialization.jsonObject(with: graphData)
-                    let payload: [String: Any] = ["graph": object, "scene": previewGraph == nil ? (store.canvasScene?.json as Any? ?? NSNull()) : NSNull(), "revision": revision, "theme": theme, "mode": previewGraph == nil ? "editor" : "preview"]
+                    let isEditor = previewGraph == nil
+                    let cloudVariants: [[String: Any]] = isEditor ? store.canvasCloudVariants.compactMap { artifact in
+                        guard let variant = artifact.diagram.cloudVariant else { return nil }
+                        return [
+                            "id": artifact.id.uuidString, "label": variant.provider.label,
+                            "rationale": variant.rationale, "recommended": variant.recommended,
+                            "selected": artifact.id == store.activeProposalID
+                        ]
+                    } : []
+                    let payload: [String: Any] = [
+                        "graph": object, "scene": isEditor ? (store.canvasScene?.json as Any? ?? NSNull()) : NSNull(),
+                        "revision": revision, "theme": theme, "reduceMotion": reduceMotion,
+                        "mode": isEditor ? "editor" : "preview", "cloudVariants": cloudVariants
+                    ]
                     let json = String(decoding: try JSONSerialization.data(withJSONObject: payload), as: UTF8.self)
                     Task { [weak self] in
                         do { _ = try await web.callAsyncJavaScript("return await window.nativeCanvas.load(payload);", arguments: ["payload": json], in: nil, contentWorld: .page) }
