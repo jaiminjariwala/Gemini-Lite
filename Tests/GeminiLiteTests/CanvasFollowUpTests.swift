@@ -4,6 +4,9 @@ import GeminiLiteCore
 @testable import GeminiLite
 
 private final class FollowUpProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var requests = [URL: Int]()
+    static func count(_ url: URL) -> Int { lock.withLock { requests[url, default: 0] } }
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -13,6 +16,14 @@ private final class FollowUpProtocol: URLProtocol, @unchecked Sendable {
         var content = reply
         if request.url!.path.contains("design") {
             var graph = Architecture.example; graph.title = "Revised selection"
+            let url = request.url!
+            let attempt = Self.lock.withLock {
+                Self.requests[url, default: 0] += 1
+                return Self.requests[url]!
+            }
+            if url.path.contains("broken") || (url.path.contains("repair") && attempt == 1) {
+                graph.edges[0].target = "missing-node"
+            }
             let diagram = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(graph))
             let payload = try! JSONSerialization.data(withJSONObject: ["text": "Revised selection", "diagram": diagram, "diagrams": [], "weatherRequest": NSNull()])
             content = String(decoding: payload, as: UTF8.self)
@@ -97,6 +108,26 @@ private final class FollowUpProtocol: URLProtocol, @unchecked Sendable {
         XCTAssertNil(store.canvasSelection)
         XCTAssertTrue(store.turns.isEmpty)
     }
+    func testInvalidDiagramRetriesOnceAndOnlyAppliesValidResult() async throws {
+        for route in ["repair", "broken"] {
+            let store = store()
+            store.graph = .example
+            let url = URL(string: "https://example.invalid/design/\(route)/\(UUID())")!
+            store.connection.endpoint = url.absoluteString
+            store.askAboutCanvas(selection, prompt: "Add a queue", revision: store.canvasRevision)
+            try await finished(store)
+            XCTAssertEqual(FollowUpProtocol.count(url), 2)
+            assertMainDraft(store)
+            if route == "repair" {
+                XCTAssertNil(store.error)
+                XCTAssertEqual(store.graph.title, "Revised selection")
+            } else {
+                XCTAssertNotNil(store.error)
+                XCTAssertEqual(store.graph, .example)
+            }
+        }
+    }
+
     func testSelectionOpensRevisedViewInsteadOfLeavingOldCanvasVisible() async throws {
         let store = store()
         store.graph = .example

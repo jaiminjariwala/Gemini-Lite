@@ -196,9 +196,10 @@ public struct Architecture: Codable, Equatable, Sendable {
     ])
 }
 public enum CoreError: LocalizedError, Equatable {
-    case emptyResponse, truncatedResponse, blockedResponse, invalidDiagram, invalidResponse, invalidEndpoint, missingConnection, provider(Int), emptyProject
+    case emptyResponse, truncatedResponse, blockedResponse, canvasTooLarge, invalidDiagram, invalidResponse, invalidEndpoint, missingConnection, provider(Int), emptyProject
     public var errorDescription: String? {
         switch self {
+        case .canvasTooLarge: "This canvas is too large to send. Try a smaller diagram."
         case .invalidDiagram: "The model returned an invalid diagram. Your current canvas was kept."
         case .emptyResponse: "Gemini returned an empty reply. Your message was kept; please retry."
         case .truncatedResponse: "The reply was cut off before it finished. Try a shorter request."
