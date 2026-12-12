@@ -3,85 +3,117 @@ import GeminiLiteCore
 
 struct ConnectionSheet: View {
     @EnvironmentObject var store: WorkspaceStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var endpoint = ""
-    @State private var model = ""
+    private func dismiss() { store.showSettings = false }
+    private let config = CloudConnection()
     @State private var token = ""
+    @State private var loadedCredential: (host: String, value: String)?
     @State private var error: String?
     @State private var status: String?
     @State private var checking = false
-    @State private var models: [String] = []
+    private let hairline = Color.black.opacity(0.16)
+    private var canSubmit: Bool { !checking && !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack { Text("Gemini connection").font(.ui(size: 20, weight: .semibold)); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(.plain) }
-            Text("Use Gemini without downloading a model. Your personal key is saved in macOS Keychain and loaded automatically when Gemini Lite opens.").font(.ui(size: 12)).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 7) { Text("Model").font(.ui(size: 12)); TextField("Model ID", text: $model).textFieldStyle(WorkspaceFieldStyle()) }
-            VStack(alignment: .leading, spacing: 7) { Text("Gemini API key").font(.ui(size: 12)); SecureField("Credential", text: $token).textFieldStyle(WorkspaceFieldStyle()); Button("Load saved credential for this host") { loadToken(interactive: true) }.font(.ui(size: 10)).buttonStyle(.link) }
-            Text("Your Gemini app subscription and API quota are separate. Attachments and project context are shared only when you send a message.").font(.ui(size: 11)).foregroundStyle(.secondary)
-            if !models.isEmpty {
-                Menu("Choose an available model") {
-                    ForEach(models, id: \.self) { name in Button(name) { model = name } }
-                }.font(.ui(size: 12))
-            }
+        VStack(alignment: .leading, spacing: 22) {
             HStack {
-                Button("Load Gemini models") { loadModels() }.disabled(checking || token.isEmpty || URL(string: endpoint)?.host != "generativelanguage.googleapis.com")
-                Button("Test connection") { testConnection() }.disabled(checking || token.isEmpty)
+                Text("Gemini connection").font(.ui(size: 19, weight: .semibold))
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").frame(width: 24, height: 24)
+                }.buttonStyle(.plain).accessibilityLabel("Close").keyboardShortcut(.cancelAction)
+            }
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    Text("API key").font(.ui(size: 13, weight: .medium))
+                    Spacer()
+                    Link(destination: URL(string: "https://aistudio.google.com/apikey")!) {
+                        HStack(spacing: 4) {
+                            Text("Get a key")
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 11, weight: .semibold))
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
+                SecureField("Enter your Gemini API key", text: $token)
+                    .textFieldStyle(.plain).padding(.horizontal, 12).frame(height: 36)
+                    .background(Design.subtle, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(hairline, lineWidth: 0.5).allowsHitTesting(false) }
+                    .disabled(checking)
+                    .onChange(of: token) { _, _ in error = nil; status = nil }
+                Label("Saved securely in macOS Keychain", systemImage: "lock")
+                    .foregroundStyle(.secondary)
+            }
+            if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            HStack(spacing: 10) {
+                Button { testConnection() } label: {
+                    Text("Test connection")
+                        .padding(.horizontal, 14).frame(height: 32)
+                        .contentShape(Capsule())
+                }.buttonStyle(.plain).disabled(!canSubmit)
+                    .overlay { Capsule().strokeBorder(hairline, lineWidth: 0.5).allowsHitTesting(false) }
                 if checking { ProgressView().controlSize(.small) }
-            }.buttonStyle(QuietButtonStyle())
-            if let status { Text(status).font(.ui(size: 11)).foregroundStyle(.secondary) }
-            if let error { Text(error).font(.ui(size: 11)).foregroundStyle(.red) }
-            HStack { Link(destination: URL(string: "https://aistudio.google.com/apikey")!) {
-                HStack(spacing: 5) { Text("Get a Gemini API key"); Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .medium)) }
-            }.font(.ui(size: 11)); Spacer(); Button("Cancel") { dismiss() }; Button("Save connection") { save() }.buttonStyle(QuietButtonStyle()).disabled(checking) }
-        }.padding(28).frame(width: 520).onDisappear { store.cancelPendingConnectionSend() }.onAppear { endpoint = CloudConnection().endpoint; model = store.host == "generativelanguage.googleapis.com" && !store.connection.model.hasPrefix("managed") ? store.connection.model : CloudConnection().model; token = store.host == "generativelanguage.googleapis.com" ? store.sessionToken : ""; if token.isEmpty { loadToken() } }
-        .onReceive(store.$sessionToken) { saved in if token.isEmpty && store.host == "generativelanguage.googleapis.com" { token = saved } }
-    }
-    private func loadModels() {
-        checking = true; error = nil; status = nil
-        let credential = token
-        Task {
-            defer { checking = false }
-            do {
-                models = try await CloudClient.availableGeminiModels(token: credential)
-                status = models.isEmpty ? "No text-generation models were returned for this key." : "Found \(models.count) models. Choose one above, then test the connection."
-            } catch { self.error = error.localizedDescription }
+                else if let status { Text(status).foregroundStyle(.secondary) }
+                Spacer()
+                Button { save() } label: {
+                    Text("Save").font(.ui(size: 12, weight: .medium))
+                        .padding(.horizontal, 18).frame(height: 32)
+                        .background(canSubmit ? Color(red: 0.66, green: 0.81, blue: 1) : Design.subtle, in: Capsule())
+                }.buttonStyle(.plain)
+                    .keyboardShortcut(.defaultAction).disabled(!canSubmit)
+                    .overlay { Capsule().strokeBorder(hairline, lineWidth: 0.5).allowsHitTesting(false) }
+            }
+        }
+        .font(.ui(size: 12)).padding(24).frame(width: 430)
+        .background(Design.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.13), radius: 24, y: 8)
+        .onDisappear { store.cancelPendingConnectionSend() }
+        .onAppear {
+            if store.host == "generativelanguage.googleapis.com" { token = store.sessionToken }
+            if token.isEmpty && !store.isRestoringCredential { loadToken() }
+        }
+        .onReceive(store.$sessionToken) { saved in
+            if token.isEmpty && store.host == "generativelanguage.googleapis.com" { token = saved }
         }
     }
     private func testConnection() {
         checking = true; error = nil; status = nil
-        let config = CloudConnection(endpoint: endpoint.trimmingCharacters(in: .whitespacesAndNewlines), model: model.trimmingCharacters(in: .whitespacesAndNewlines))
         let credential = token.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             defer { checking = false }
             do {
                 _ = try await CloudClient.complete(connection: config, token: credential, turns: [.init(role: "user", text: "Reply briefly that the connection works. Leave diagram null.")], context: "", diagram: Architecture())
-                status = "Connected successfully to \(config.model)."
+                status = "Connected"
             } catch { self.error = error.localizedDescription }
         }
     }
-    private func loadToken(interactive: Bool = false) {
-        let host = URL(string: endpoint)?.host ?? ""
-        checking = true; status = "Waiting for macOS Keychain access…"
+    private func loadToken() {
+        let host = URL(string: config.endpoint)?.host ?? ""
+        checking = true; error = nil; status = nil
         Task {
             defer { checking = false }
-            let saved = await Task.detached { Credentials.read(host: host, allowInteraction: interactive) }.value
-            if URL(string: endpoint)?.host == host { token = saved }
-            status = saved.isEmpty ? "A saved key is unavailable or needs macOS permission. Use “Load saved credential” to unlock it; only enter a key if you have not saved one." : "Saved key loaded. You can test the connection."
+            let saved = await Task.detached { Credentials.read(host: host) }.value
+            if URL(string: config.endpoint)?.host == host {
+                if token.isEmpty { token = saved }
+                if !saved.isEmpty { loadedCredential = (host, saved) }
+            }
         }
     }
     private func save() {
         do {
-            let config = CloudConnection(endpoint: endpoint.trimmingCharacters(in: .whitespacesAndNewlines), model: model.trimmingCharacters(in: .whitespacesAndNewlines))
             let url = try config.url()
-            guard !config.model.isEmpty else { throw CoreError.missingConnection }
             let credential = token.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !credential.isEmpty else { throw CoreError.missingConnection }
             let host = url.host ?? ""
+            let alreadySaved = (host == store.host && credential == store.sessionToken)
+                || (loadedCredential?.host == host && loadedCredential?.value == credential)
             checking = true
             Task {
                 defer { checking = false }
                 do {
-                    try await Task.detached { try Credentials.write(credential, host: host) }.value
+                    if !alreadySaved {
+                        try await Task.detached { try Credentials.write(credential, host: host) }.value
+                    }
                     store.connection = config; store.sessionToken = credential; store.persist(); dismiss(); store.resumePendingConnectionSend()
                 } catch { self.error = error.localizedDescription }
             }

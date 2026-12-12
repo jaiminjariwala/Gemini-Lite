@@ -3,16 +3,16 @@ import GeminiLiteCore
 
 struct AccountSheet: View {
     @EnvironmentObject var account: NativeAccountStore
-    @Environment(\.dismiss) private var dismiss
+    private func dismiss() { account.showAccount = false }
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack {
                 Text(account.user == nil ? "Sign in to Gemini Lite" : "Your account").font(.ui(size: 20, weight: .semibold))
                 Spacer()
-                Button { account.cancel(); dismiss() } label: { Image(systemName: "xmark").frame(width: 24, height: 24) }.buttonStyle(.plain).accessibilityLabel("Close account")
+                Button { account.cancel(); dismiss() } label: { Image(systemName: "xmark").frame(width: 24, height: 24) }.buttonStyle(.plain).accessibilityLabel("Close account").keyboardShortcut(.cancelAction)
             }
             if let user = account.user {
-                HStack(spacing: 12) {
+                HStack(spacing: 7) {
                     AccountAvatar(user: user, size: 40)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(user.displayName).font(.ui(size: 14, weight: .medium))
@@ -51,7 +51,9 @@ struct AccountSheet: View {
 
             }
             if let error = account.error { Text(error).font(.ui(size: 12)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
-        }.padding(28).frame(width: 390).background(Design.background)
+        }.padding(28).frame(width: 390)
+            .background(Design.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: .black.opacity(0.13), radius: 24, y: 8)
             .onDisappear { if account.busy { account.cancel() } }
     }
 }
