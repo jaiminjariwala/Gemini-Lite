@@ -1,17 +1,10 @@
 Weather Froggy reference illustrations by Oddfellows for Google. Copyright belongs to their respective owners; these assets are excluded from this repository’s software license. No endorsement or affiliation is implied.
 Reference: https://oddfellows.tv/work/weatherfroggy
 
-sunny.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/Oddfellows_Froggy_Beach_001.jpg
-night.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/25_Urban-Park-Chasing-Fireflies-scaled.jpg
-rain.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/260_Mushroom-House-Listening-to-Music-scaled.jpg
-snow.jpg: https://oddfellows.tv/wp-content/uploads/2026/11/Froggy_Cafe_Generic_LightSnow_Writing-scaled.jpg
-Images are bundled unmodified from the user-provided reference.
+Hillside hiking is the sole original scene. All other banners are AI-generated
+adaptations. Scenes/sources.json records the artwork references and prompts.
+References are credited for provenance and are not fetched at runtime.
+Generated adaptations remain excluded from the software license. No ownership
+of the original character or illustrations is claimed.
 
-Character animation vignettes (*-motion.mp4) and first-frame posters (*-poster.jpg): cropped, silent excerpts from Oddfellows’ Froggy Visual System showcase, the same reference film provided by the user.
-Source page: https://oddfellows.tv/work/weatherfroggy
-Public source player: https://framerate.tv/embed/4eeiPtkp
-Original playback ID: P7U485ShhAvCCvHeChYgx915cM4eq9Bs3a011HWVGJWA
-Source intervals (seconds): sunny 9.45–10.60, rain 4.10–7.35, cloudy 47.10–47.80, snow 49.10–49.80, night 51.10–51.80.
-Clips are cropped to exclude showcase UI, motion-interpolated, and retimed into cosine-eased forward-only scenes at 720px wide and 60fps, H.264 without audio. Playback lengths: sunny 4s, rain 5.5s, cloudy/snow/night 3.5s. Each scene plays once, eases to a stop, and holds its final pose; there is no repeat or reverse playback. Reproduction script: scripts/prepare-weather-motion.py. Character artwork remains Google/Oddfellows property and is excluded from this repository’s software license.
-
-Weather icons (Icons/light and Icons/dark): original Google Weather v0 gradient SVG artwork, mirrored at https://github.com/bignutty/google-weather-icons/tree/main/icons/weather/v0 . Original SVGs are preserved; PNGs are transparent 192×192 renders for AppKit. Google artwork remains the property of its respective owners and is excluded from this repository’s software license. No endorsement is implied.
+Weather icons (Icons/light and Icons/dark): original Google Weather v0 gradient SVG artwork, mirrored at https://github.com/bignutty/google-weather-icons/tree/main/icons/weather/v0 . PNGs are transparent 192×192 renders for AppKit. Google artwork remains the property of its respective owners and is excluded from this repository’s software license. No endorsement is implied.

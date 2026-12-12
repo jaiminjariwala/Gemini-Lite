@@ -35,16 +35,22 @@ public struct WeatherDay: Codable, Equatable, Identifiable, Sendable {
 public struct WeatherSnapshot: Codable, Equatable, Sendable {
     public var location: String; public var timezone: String; public var fetchedAt: Date; public var preferredUnit: String
     public var presentation: WeatherPresentation? = nil
+    public var latitude: Double? = nil
+    public var longitude: Double? = nil
+    public var liveToday: Bool? = nil
     public var selectedDay: Int; public var current: WeatherCurrent?; public var hours: [WeatherHour]; public var days: [WeatherDay]
     public var selected: WeatherDay { days[min(max(0, selectedDay), days.count - 1)] }
     public var calendar: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: timezone) ?? .gmt; return c }
     public func isToday(_ day: WeatherDay, now: Date = Date()) -> Bool { calendar.isDate(day.date, inSameDayAs: now) }
     public func temperature(_ celsius: Double, fahrenheit: Bool) -> String { String(Int((fahrenheit ? celsius * 9 / 5 + 32 : celsius).rounded())) + "°" }
     public func fallbackAnswer() -> String {
-        let unit = preferredUnit == "fahrenheit", day = selected, condition = WeatherCondition(code: day.code, isDay: true).title.lowercased()
+        let unit = preferredUnit == "fahrenheit", day = selected
+        let live = isToday(day) ? current : nil
+        let condition = WeatherCondition(code: live?.code ?? day.code, isDay: live?.isDay ?? true).title.lowercased()
         let formatter = DateFormatter(); formatter.timeZone = calendar.timeZone; formatter.dateFormat = "EEEE"
         let when = isToday(day) ? "Today" : formatter.string(from: day.date)
-        return "\(when) in \(location): \(condition), with a high of \(temperature(day.high, fahrenheit: unit))\(unit ? "F" : "C") and a low of \(temperature(day.low, fahrenheit: unit))\(unit ? "F" : "C")."
+        let currentText = live.map { "\(temperature($0.temperature, fahrenheit: unit))\(unit ? "F" : "C"), " } ?? ""
+        return "\(when) in \(location): \(currentText)\(condition), with a high of \(temperature(day.high, fahrenheit: unit))\(unit ? "F" : "C") and a low of \(temperature(day.low, fahrenheit: unit))\(unit ? "F" : "C")."
     }
     public func modelFacts() throws -> String {
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
@@ -100,7 +106,7 @@ public enum WeatherError: LocalizedError {
 }
 public enum WeatherClient {
     struct Places: Decodable { var results: [Place]? }
-    struct Place: Decodable { var name: String; var admin1: String?; var country: String?; var latitude: Double; var longitude: Double; var timezone: String? }
+    struct Place: Decodable { var name: String; var admin1: String?; var country: String?; var country_code: String?; var latitude: Double; var longitude: Double; var timezone: String? }
     struct Forecast: Decodable {
         struct Current: Decodable { var time: Double; var temperature_2m: Double?; var apparent_temperature: Double?; var weather_code: Int?; var is_day: Int?; var relative_humidity_2m: Double?; var wind_speed_10m: Double? }
         struct Hourly: Decodable { var time: [Double]; var temperature_2m: [Double?]; var weather_code: [Int?]; var precipitation_probability: [Double?] }
@@ -108,17 +114,30 @@ public enum WeatherClient {
         var timezone: String; var current: Current?; var hourly: Hourly; var daily: Daily
     }
     static func get(_ url: URL, session: URLSession) async throws -> Data {
-        var request = URLRequest(url: url); request.timeoutInterval = 25
+        var request = URLRequest(url: url); request.timeoutInterval = 25; request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode), data.count < 1_000_000 else { throw WeatherError.unavailable }
         return data
     }
-    public static func fetch(_ input: WeatherRequest, session: URLSession = .shared) async throws -> WeatherSnapshot {
+    public static func fetch(_ input: WeatherRequest, session: URLSession = .shared, useLocalUnits: Bool = false) async throws -> WeatherSnapshot {
         let input = try input.validated()
         var geo = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
         geo.queryItems = [.init(name: "name", value: input.location), .init(name: "count", value: "1"), .init(name: "language", value: "en"), .init(name: "format", value: "json")]
         let places = try JSONDecoder().decode(Places.self, from: await get(geo.url!, session: session))
         guard let place = places.results?.first, place.latitude.isFinite, place.longitude.isFinite, (-90...90).contains(place.latitude), (-180...180).contains(place.longitude) else { throw WeatherError.locationNotFound }
+        var request = input
+        if useLocalUnits, place.country_code == "US" { request.unit = "fahrenheit" }
+        return try await forecast(place: place, input: request, session: session)
+    }
+    public static func refresh(_ snapshot: WeatherSnapshot, session: URLSession = .shared) async throws -> WeatherSnapshot {
+        guard snapshot.canRefresh(now: Date()) else { return snapshot }
+        if let latitude = snapshot.latitude, let longitude = snapshot.longitude {
+            let place = Place(name: snapshot.location, admin1: nil, country: nil, latitude: latitude, longitude: longitude, timezone: snapshot.timezone)
+            return try await forecast(place: place, input: .init(location: snapshot.location, unit: snapshot.preferredUnit), session: session)
+        }
+        return try await fetch(.init(location: snapshot.location.components(separatedBy: ",")[0], unit: snapshot.preferredUnit), session: session)
+    }
+    private static func forecast(place: Place, input: WeatherRequest, session: URLSession) async throws -> WeatherSnapshot {
         var url = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         let past = max(0, -input.dayOffset)
         let values = ["latitude": String(place.latitude), "longitude": String(place.longitude), "timezone": "auto", "timeformat": "unixtime", "temperature_unit": "celsius", "wind_speed_unit": "kmh", "forecast_days": "16", "past_days": String(past), "current": "temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m", "hourly": "temperature_2m,weather_code,precipitation_probability", "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset"]
@@ -144,6 +163,6 @@ public enum WeatherClient {
             current = .init(time: Date(timeIntervalSince1970: raw.time), temperature: temp, feelsLike: raw.apparent_temperature ?? temp, code: raw.weather_code ?? -1, isDay: raw.is_day == 1, humidity: raw.relative_humidity_2m, wind: raw.wind_speed_10m)
         }
         let location = [place.name, place.admin1, place.country].compactMap { $0 }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
-        return .init(location: location, timezone: forecast.timezone, fetchedAt: now, preferredUnit: input.unit, selectedDay: selected, current: current, hours: hours, days: days)
+        return .init(location: location, timezone: forecast.timezone, fetchedAt: now, preferredUnit: input.unit, latitude: place.latitude, longitude: place.longitude, liveToday: input.dayOffset == 0, selectedDay: selected, current: current, hours: hours, days: days)
     }
 }

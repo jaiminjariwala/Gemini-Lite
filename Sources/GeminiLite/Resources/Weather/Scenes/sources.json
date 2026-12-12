@@ -1,0 +1,273 @@
+[
+  {
+    "asset": "hillside-hiking.jpg",
+    "kind": "original",
+    "source": "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png"
+  },
+  {
+    "asset": "autumn-hiking.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png"
+    ],
+    "prompt": "Edit this original illustration ONLY to change its landscape to autumn. Preserve the frog exactly: identical silhouette, head-to-body ratio, eyes, mouth, thin limbs, pose, orange backpack, clothing, green colors and original grain. Do not redesign or reinterpret the frog. Keep the same walking activity, waterfall, lake and original geometric painterly style. Change vegetation to autumn ochre and russet with scattered fallen leaves, warm dry afternoon light. Deliver one landscape scene edge to edge, wide composition 3:1 with entire frog visible in the lower half. No text or UI. No extra characters. This is an original-reference seasonal variant, not a new mascot.",
+    "displayCrop": null
+  },
+  {
+    "asset": "spring-gardening.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png",
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png"
+    ],
+    "prompt": "Create a single panoramic weather scene by faithfully placing the EXACT original watering-can frog from image 1, second row first column, into the lakeside hillside world of image 2. Image 1 is the authoritative character identity and pose reference. Preserve its exact eye geometry, thin limbs, head/body proportions, expression, bright green color, small watering can and original painterly grain. Do not invent a new frog or enlarge its body. One frog watering spring seedlings, tiny blossoms in a garden bed beside the lake, soft clear morning sky, distant lavender cliff and waterfall from image 2. Match original Oddfellows illustration visual language and texture, not generic 3D or watercolor. Wide 3:1 composition, whole frog in lower central area, no grids, no labels, no text, no UI, no borders.",
+    "displayCrop": null
+  },
+  {
+    "asset": "rain-day-house.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "freezing-dry-night.jpg",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Froggy_Cafe_Generic_MediumHeavyRain_Hiking-scaled.jpg"
+    ],
+    "prompt": "Adapt the first illustration to a different activity. Keep that exact same LARGE frog character, same size, round head and eyes and single small thin high smile, green color, tiny orange sweater and thin limbs. Late afternoon steady rain on a riverside walkway. Frog at 30% across leaping over a small puddle wearing yellow boots, arms out, no skates. A quiet low bridge in distance. Slate blue grey rainy daytime sky. Use second reference ONLY for palette and rain. Match the first image's clean minimal painterly grain, graphic shapes. Keep frog at least 65% of banner height with room above eyes. No purple, no teal, no text, no border. Panoramic 3:1."
+  },
+  {
+    "asset": "snow-night-garden.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Styleframe_Snowman_001-scaled.png"
+    ],
+    "prompt": "Edit ONLY the time of day in this exact original snowy garden scene to a peaceful WINTER NIGHT. Keep original frog and snowman completely identical in shape, proportions, face, eyes, green color, orange coat, red boots, scarf, and activity pose. Preserve original mushroom cottage and terrain geometry and same geometric painterly texture. Deep indigo sky, subtle moonlight on snow, cozy golden glow inside cottage; softly falling snow. One original frog decorating snowman. Do not make a new frog or change character style. Wide 3:1 panorama, no text, no UI, no border.",
+    "displayCrop": null
+  },
+  {
+    "asset": "fog-day-hillside.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png"
+    ],
+    "prompt": "Edit ONLY atmosphere and weather of this exact original hiking illustration to a misty FOGGY DAY. The original frog must be unchanged in exact proportions, face, eyes, mouth, pose, thin limbs, backpack, colors and painterly grain. Keep lake, cliff and waterfall same shapes but lower contrast in layers of pale silver-blue mist. Foreground frog remains crisp and legible; background softly obscured. No rain, no snow. Preserve original Oddfellows geometric illustration style, never generic 3D. Wide 3:1 panorama, entire original frog visible in lower half, no text, no UI, no extra characters.",
+    "displayCrop": null
+  },
+  {
+    "asset": "summer-sandcastle.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Oddfellows_Froggy_Beach_004.jpg",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Oddfellows_Froggy_Beach_001.jpg"
+    ],
+    "prompt": "Create one summer beach scene by compositing the EXACT original frog building a sandcastle from reference 1 into the coastal environment of reference 2. Preserve reference 1's frog face, eye shapes and pupil placement, cheek, mouth, body proportions, bent legs, hands, sandcastle, bucket and shell EXACTLY. No redesign, no new mascot, no 3D style. Replace ONLY its plain backdrop with the same original beach landscape in image 2. Original Oddfellows painterly geometric artwork with paper grain. Dry sunny afternoon, turquoise water, distant lilac coastal hills. Wide 3:1 panorama with complete frog and sandcastle in lower central portion and ample landscape. No sunscreen frog from reference 2: only one frog, the sandcastle frog. No text, no UI, no borders.",
+    "displayCrop": null
+  },
+  {
+    "asset": "mild-sunny-boardwalk.jpg",
+    "kind": "reference-generated",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Oddfellows_Froggy_Beach_001.jpg"
+    ],
+    "prompt": "Generate a NEW single panoramic, full-bleed weather-banner illustration for the same Weather Froggy artwork family. The attachments are character, brush texture and palette references. Preserve Froggy's actual reference proportions: one large smooth round green head, two circular protruding green-rimmed eyes with white and black circles, tiny curved mouth, small body, thin simple limbs, no cheeks or muzzle. Closely match the reference artwork's softly stippled grain, matte shape edges, low-contrast atmospheric layering, blue-green landscape and tiny warm accents. Place Froggy at 40% of frame width and keep full body between 30% and 77% of frame height, so eyes remain clear when center cropped to a 3:1 horizontal banner. Froggy should be immediately visible and large enough to read. Compose a mostly uncluttered upper quarter for a soft UI fade. Edge-to-edge artwork with no borders, no words, no UI, no snow, no café, no letterboxing. Very wide landscape. Clear mild morning in a subtropical coastal city. Froggy walks along a pale wood boardwalk past sea oats and a few subdued palms, carrying compact binoculars to watch a distant white bird above the teal lagoon. Pale icy-blue sky, fresh greens, warm apricot accessory, calm soft sunlight. Frog is the clear subject.",
+    "tool": "built-in image_gen"
+  },
+  {
+    "asset": "mild-cloudy-park.jpg",
+    "kind": "reference-generated",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Oddfellows_Froggy_Beach_001.jpg"
+    ],
+    "prompt": "Generate a NEW single panoramic, full-bleed weather-banner illustration for the same Weather Froggy artwork family. The attachments are character, brush texture and palette references. Preserve Froggy's actual reference proportions: one large smooth round green head, two circular protruding green-rimmed eyes with white and black circles, tiny curved mouth, small body, thin simple limbs, no cheeks or muzzle. Closely match the reference artwork's softly stippled grain, matte shape edges, low-contrast atmospheric layering, blue-green landscape and tiny warm accents. Place Froggy at 40% of frame width and keep full body between 30% and 77% of frame height, so eyes remain clear when center cropped to a 3:1 horizontal banner. Froggy should be immediately visible and large enough to read. Compose a mostly uncluttered upper quarter for a soft UI fade. Edge-to-edge artwork with no borders, no words, no UI, no snow, no café, no letterboxing. Very wide landscape. A mild overcast afternoon beside a city park pond. Froggy is pausing to float a tiny orange paper boat from the grassy bank. Soft even light, muted blue-gray clouds, layered sage and olive greens, subdued mauve tree trunks and powder-blue water. Dry sky and ground.",
+    "tool": "built-in image_gen"
+  },
+  {
+    "asset": "mild-clear-night-pier.jpg",
+    "kind": "reference-generated",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/25_Urban-Park-Chasing-Fireflies-scaled.jpg"
+    ],
+    "prompt": "Generate a NEW single panoramic, full-bleed weather-banner illustration for the same Weather Froggy artwork family. The attachments are character, brush texture and palette references. Preserve Froggy's actual reference proportions: one large smooth round green head, two circular protruding green-rimmed eyes with white and black circles, tiny curved mouth, small body, thin simple limbs, no cheeks or muzzle. Closely match the reference artwork's softly stippled grain, matte shape edges, low-contrast atmospheric layering, blue-green landscape and tiny warm accents. Place Froggy at 40% of frame width and keep full body between 30% and 77% of frame height, so eyes remain clear when center cropped to a 3:1 horizontal banner. Froggy should be immediately visible and large enough to read. Compose a mostly uncluttered upper quarter for a soft UI fade. Edge-to-edge artwork with no borders, no words, no UI, no snow, no café, no letterboxing. Very wide landscape. Clear mild evening after dark. Froggy sits on a short wooden fishing pier looking through one small teal telescope at the night sky, with quiet dark navy bay water, a few low distant shoreline lights, soft dark blue-green silhouettes and understated warm lantern light. Keep sky deep charcoal blue and Froggy clearly lit at face level.",
+    "tool": "built-in image_gen"
+  },
+  {
+    "asset": "cold-dry-kite.jpg",
+    "kind": "reference-generated",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png",
+      "autumn-hiking.jpg"
+    ],
+    "prompt": "Generate one full-bleed wide panoramic weather banner for the same Oddfellows Weather Froggy artwork family, using attached artwork as exact character, color and brush references. Froggy, large and clear in the middle-left safe area at approximately x=40%, is flying a small coral diamond kite on a brisk dry day on a rolling grassy hill, wearing a muted ochre scarf. Preserve the reference model proportions: simple large round green head, two protruding circular eyes with white and black circles, thin simple green limbs, tiny curved mouth. Soft painterly pointillist grain, matte flat shapes, gently graded shadows and teal-green hills, muted ochre grasses and slate-blue distant valley. Pale lightly clouded blue sky, unmistakably dry ground, no frost, ice, snow or precipitation. Keep the full frog face and body between 30% and 77% of image height for a 3:1 center crop. Quiet pale upper quarter for a UI fade. No words, panels, border, letterbox or cafe. One landscape image.",
+    "tool": "built-in image_gen"
+  },
+  {
+    "asset": "freezing-fog-day.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "fog-day-hillside.jpg",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Styleframe-scaled.png"
+    ],
+    "prompt": "Single new 3:1 full-bleed panoramic weather illustration. Use the attached Oddfellows Weather Froggy scenes as exact character, scale, painterly texture, flat shape, shadow, and palette references. Match Froggy's round green face, tiny curved mouth, protruding green-rimmed round white and black eyes, small body, and clean limb silhouette. Froggy wears a simple warm rust or ochre insulated coat and a knitted scarf, with the eyes and face entirely visible. Make Froggy large and at roughly one third from the left, with eyes well below the top-quarter fade zone. Both subject and feet fully in frame. Muted slate blue and mauve landforms, frost-dulled surfaces and soft layers, fine matte stippled grain, selective warm accents. Frost only as a delicate rim on exposed surfaces, bare ground, no falling snow, no snowbanks, no snowman, no text or border. Afternoon freezing fog along an Arctic coastal cove. Froggy in a warm orange coat and blue scarf glances toward a harbor buoy, walking a frost-edged gray rock path among dull straw-colored grasses. Dense pale blue-gray fog softly obscures steep distant hills and muted waterside silhouettes, very low horizon contrast, no clear blue sky. Cool daylight, visible faint breath."
+  },
+  {
+    "asset": "freezing-fog-night.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/01/Oddfellows_Froggy_Image_001.png",
+      "fog-day-hillside.jpg"
+    ],
+    "prompt": "Single new 3:1 full-bleed panoramic weather illustration. Use the attached Oddfellows Weather Froggy scenes as exact character, scale, painterly texture, flat shape, shadow, and palette references. Match Froggy's round green face, tiny curved mouth, protruding green-rimmed round white and black eyes, small body, and clean limb silhouette. Froggy wears a simple warm rust or ochre insulated coat and a knitted scarf, with the eyes and face entirely visible. Make Froggy large and at roughly one third from the left, with eyes well below the top-quarter fade zone. Both subject and feet fully in frame. Muted slate blue and mauve landforms, frost-dulled surfaces and soft layers, fine matte stippled grain, selective warm accents. Frost only as a delicate rim on exposed surfaces, bare ground, no falling snow, no snowbanks, no snowman, no text or border. Foggy night on a short coastal harbor walkway. Froggy in a cozy scarf and coat holds a small amber lantern by the frost-edged railing. Its glow softly diffuses in slate blue fog. Distant cold hillside barely visible, nearly charcoal navy on top, no stars or clear sky, no cafe, no buildings foreground.",
+    "compositionRevisionPrompt": "Recompose this same scene so Froggy is on the RIGHT third, centered at 75% of frame width, walking toward the LEFT with both pupils looking LEFT and holding the lantern out in front to the LEFT. Frosted walkway and atmospheric space fill the left side. Keep the same character model, coat, palette, lighting, fog, and textured illustration. No character at all in left half. Keep a wide 3:1 full-bleed panorama. Make frog clearly visible and roughly 55–63% of banner height, keep both eyes below the top 24% of the frame, no falling snow, no words, no frame. Treat the input as design and environment reference and change its placement and pose specifically."
+  },
+  {
+    "asset": "freezing-dry-day.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Styleframe-scaled.png",
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png"
+    ],
+    "prompt": "Create one full-bleed 3:1 panoramic landscape banner for Gemini Lite using the attached original Oddfellows illustration for the finished matte paint texture, round Froggy character proportions and precise blue-green-with-orange-accent palette. The attached original 4-by-6 activity sheet is a DIRECT body-language reference. Reproduce the specified activity's expressive weight shift, asymmetrical limb pose, head angle and eyeline while creating a new scene around it. Actual action in progress, never a centered front-facing character portrait, never both eyes staring at camera, no generic hiking backpack, no extra frog, no text, no logos. Keep the entire action and Froggy's head within the safe middle 75% of banner width and below 22% image height. Keep the frog itself about 55% of banner height. Paint the top quarter as open low-contrast sky for the card's UI fade. Use activity sheet row 3 column 2: ice-skating in the little warm orange jacket. Froggy is about 62% from left, skating from the right toward the left in a joyful side-on glide, facing left with eyes on the skating path; one skate on the ice, the rear leg kicked behind, arms held opposite for balance, a fine curved skate track. Match the expressiveness of the sheet. A small maintained outdoor rink in a frosty meadow, dry cold daylight, pale slate blue, ochre reeds and bare branches. Frost edges only, no snowfall and no snowbanks."
+  },
+  {
+    "asset": "freezing-dry-night.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/25_Urban-Park-Chasing-Fireflies-scaled.jpg"
+    ],
+    "prompt": "Create a single 3:1 panoramic illustrated banner. The FIRST image is the character model sheet. Precisely reproduce ONLY the frog in the THIRD ROW SECOND COLUMN wearing an orange sweater, balancing on one skate. Keep exactly its proportions, pose, green, small orange sweatshirt, thin green limbs, red shoes, black pupils in white circles inside green eye lobes, one tiny fine black smile right below eyes and huge ROUND green face with lots of green below smile. Its head alone is a circle, 1:1, slightly TALLER if anything. No nose no cheeks no added details. Keep it vivid green. The frog must be prominent, 66% of banner height including skates, positioned at x=65%, y=50%. Place that skating frog gliding across a frozen pond on a clear night, simple thin white skate trace. Use image 2 solely for muted navy and denim blue park background palette, flat layered shapes, tiny glowing lamps and painterly grain. Very simple and spacious. Frost on the grasses. No purple, no neon, no 3D. One single scene. No other characters, no text, no net, no fireflies.\nEdit this exact panoramic illustration. Increase the size of the complete skating frog by just 12% uniformly around its center, including its orange sweater and skates. Keep the round head, eyes, smile, body proportions, pose and all colors exactly the same. The frog should occupy 73% of the picture height with comfortable space above both eyes and below skates. Adjust the ice trace and reflection to meet the skate. Preserve the entire 3:1 frame and all background details exactly, no zoom or crop, no other changes."
+  },
+  {
+    "asset": "spring-pond-painting.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png",
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png"
+    ],
+    "prompt": "Create one full-bleed 3:1 panoramic landscape banner for Gemini Lite using the attached original Oddfellows illustration for the finished matte paint texture, round Froggy character proportions and precise blue-green-with-orange-accent palette. The attached original 4-by-6 activity sheet is a DIRECT body-language reference. Reproduce the specified activity's expressive weight shift, asymmetrical limb pose, head angle and eyeline while creating a new scene around it. Actual action in progress, never a centered front-facing character portrait, never both eyes staring at camera, no generic hiking backpack, no extra frog, no text, no logos. Keep the entire action and Froggy's head within the safe middle 75% of banner width and below 22% image height. Keep the frog itself about 55% of banner height. Paint the top quarter as open low-contrast sky for the card's UI fade. Use activity sheet row 2 column 2: painting at an easel with a small palette and one arm extended to place a brushstroke. Froggy is on the RIGHT half around 67% of width, turned left and mostly away from camera, gazing at the canvas, with a little side profile visible. A newly leafy spring pond, gentle mint and lavender-blue tones, scattered pale spring blossoms; the picture on the canvas is a loose swatch of the pond, not a framed UI. Soft afternoon sun."
+  },
+  {
+    "asset": "autumn-lane-cycling.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png",
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png"
+    ],
+    "prompt": "Create one full-bleed 3:1 panoramic landscape banner for Gemini Lite using the attached original Oddfellows illustration for the finished matte paint texture, round Froggy character proportions and precise blue-green-with-orange-accent palette. The attached original 4-by-6 activity sheet is a DIRECT body-language reference. Reproduce the specified activity's expressive weight shift, asymmetrical limb pose, head angle and eyeline while creating a new scene around it. Actual action in progress, never a centered front-facing character portrait, never both eyes staring at camera, no generic hiking backpack, no extra frog, no text, no logos. Keep the entire action and Froggy's head within the safe middle 75% of banner width and below 22% image height. Keep the frog itself about 55% of banner height. Paint the top quarter as open low-contrast sky for the card's UI fade. Use activity sheet row 3 column 1: riding a bright orange upright bicycle with both hands on the handlebars and one foot visibly pressing one pedal. Froggy is right of center on the lower third, traveling toward the left, leaning into a bend and looking up the winding path, in a three-quarter riding pose. Match bike simplicity and frog scale from the sheet. Autumn landscape at a dry mild afternoon with a fern-green shaded lane, orange and rust trees, mauve rocks and a few fallen leaves."
+  },
+  {
+    "asset": "summer-shore-yoga.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Oddfellows_Froggy_Beach_001.jpg",
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png"
+    ],
+    "prompt": "Create one full-bleed 3:1 panoramic landscape banner for Gemini Lite using the attached original Oddfellows illustration for the finished matte paint texture, round Froggy character proportions and precise blue-green-with-orange-accent palette. The attached original 4-by-6 activity sheet is a DIRECT body-language reference. Reproduce the specified activity's expressive weight shift, asymmetrical limb pose, head angle and eyeline while creating a new scene around it. Actual action in progress, never a centered front-facing character portrait, never both eyes staring at camera, no generic hiking backpack, no extra frog, no text, no logos. Keep the entire action and Froggy's head within the safe middle 75% of banner width and below 22% image height. Keep the frog itself about 55% of banner height. Paint the top quarter as open low-contrast sky for the card's UI fade. Use activity sheet row 2 column 6: Froggy does a wide-legged warrior yoga pose on a small coral mat near a quiet beach cove. The character is about 52% across the frame, torso in three-quarter view, both arms stretched sideways, one knee visibly bent, eyes peacefully closed and head turned gently along the leading arm. Echo the original character's simple silhouette rather than human anatomy. Sunny summer morning, pale misty blue sky, sand, turquoise shallows, and blue-green hills. No sharp shadows or beach crowd."
+  },
+  {
+    "asset": "snow-day-sled.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png"
+    ],
+    "prompt": "New 3:1 panoramic banner in EXACT reference style. Preserve this identical frog design with perfectly CIRCULAR green head as tall as wide, two protruding circular white eyes, tiny black curved smile high up, NO nose or cheeks, long thin stick limbs and tiny body. Flat simple 2D cut paper shapes with light stipple grain like reference, minimalist broad graphic landscape, NO detailed painting or 3D. Frog 50 percent of canvas height. No writing, no borders. Entirely new environment: Snowy sunny day, joyful frog in a red scarf sledding downhill to the right on a wooden sled, snowy pines, powder spray, frog at 38% from left."
+  },
+  {
+    "asset": "rain-night-lantern.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png"
+    ],
+    "prompt": "New 3:1 panoramic banner in EXACT reference style. Preserve this identical frog design with perfectly CIRCULAR green head as tall as wide, two protruding circular white eyes, tiny black curved smile high up, NO nose or cheeks, long thin stick limbs and tiny body. Flat simple 2D cut paper shapes with light stipple grain like reference, minimalist broad graphic landscape, NO detailed painting or 3D. Frog 50 percent of canvas height. No writing, no borders. Entirely new environment: Rainy night, frog walking to the left under a large yellow umbrella holding a warm lantern, reflections in puddles, blue forest, frog at 64% from left."
+  },
+  {
+    "asset": "rain-night-ferry.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "freezing-dry-night.jpg",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/144_Train-Station-Listening-to-Music-scaled.jpg"
+    ],
+    "prompt": "Adapt the first illustration to a different activity. Keep that exact same LARGE frog character, same size, round head and eyes and single small thin high smile, green color, tiny orange sweater and thin limbs. Muted navy rainy night ferry stop. Frog seated on a simple bench on right with legs dangling strumming a ukulele under a lamp. One small ferry far left. No skates. Use second reference ONLY for palette and rain. Match the first image's clean minimal painterly grain, graphic shapes. Keep frog at least 65% of banner height with room above eyes. No purple, no teal, no text, no border. Panoramic 3:1."
+  },
+  {
+    "asset": "storm-night-porch.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "freezing-dry-night.jpg",
+      "https://oddfellows.tv/wp-content/uploads/2026/11/Froggy_Cafe_Generic_Thunderstorms_Writing-scaled.jpg"
+    ],
+    "prompt": "Adapt the first illustration to a different activity. Keep that exact same LARGE frog character, same size, round head and eyes and single small thin high smile, green color, tiny orange sweater and thin limbs. Night storm. Frog on left inside a softly warmly lit window drawing a small heart with one finger on glass. Medium close up of frog from waist up. Distant city silhouettes and one lightning bolt far right. No skates. Use second reference ONLY for palette and rain. Match the first image's clean minimal painterly grain, graphic shapes. Keep frog at least 65% of banner height with room above eyes. No purple, no teal, no text, no border. Panoramic 3:1."
+  },
+  {
+    "asset": "storm-day-shelter.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "User-provided screenshot, 2026-12-11 3.24.14 PM.heic",
+      "User-provided screenshot, 2026-12-11 3.24.26 PM.heic",
+      "User-provided screenshot, 2026-12-11 3.24.36 PM.heic",
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png"
+    ],
+    "prompt": "Edit first panoramic banner. Keep identical beautiful wide 3:1 riverside thunderstorm landscape, soft low-contrast distant hills, atmospheric color, lightning, grain and exact round frog design. Change frog's action completely, inspired by painting pose in second reference. Frog sits cross-legged on the dry stone path under shelter at 30% across, enthusiastically sketching the distant lightning on a little open sketchbook resting on its lap, holding a bright red pencil against the page. Head gently inclined, pupils looking down at sketch. No backpack, no walking, no other props. Keep yellow jacket. Keep big circular green head and eyes, tiny smile, little body, delicate limbs, matte green stippled texture. Seated frog still prominent, 50 percent of total image height. Third reference shows the precise face and size. No margins, lettering or UI.",
+    "initialPrompt": "Generate a new DAYTIME THUNDERSTORM weather panorama matching these three example illustrations as if from the same exact set. 3:1 ultra wide full bleed to every edge, no white margins. Keep exactly the same round bright green frog face, wide raised white eyes with black pupils looking right, tiny smile high up, delicate skinny limbs, orange hiking backpack and red roll. Identical soft painterly forms, gentle fine grain, atmospheric depth, color contrast, scale and clear silhouette. A beautiful soft wet riverside park. At 31% across, the frog stands in a tiny yellow raincoat on a sheltered dry stone path under a simple wooden pavilion eave entering ONLY from upper left corner, gazing to the right at a distant thunderstorm. Entire frog about 52% canvas height, feet at 86%. Soft grass and a few rocks frame bottom edges. Open view across a muted jade-blue river with a few soft ripples, layers of hazy blue-green hills with soft rounded treetops fading into mist. Pale blue-gray daylight, broad soft low storm clouds, a single delicate pale lightning fork far away at right over the hills. Light rain suggested by soft distant veils, no streaks across frog. Keep quiet airy readable landscape and richly green frog exactly like reference. No extra objects, no other characters, no thick outlines, no 3D, no harsh textures, no text, no borders, no interior."
+  },
+  {
+    "asset": "night-meadow.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png"
+    ],
+    "prompt": "New 3:1 panoramic banner in EXACT reference style. Preserve this identical frog design with perfectly CIRCULAR green head as tall as wide, two protruding circular white eyes, tiny black curved smile high up, NO nose or cheeks, long thin stick limbs and tiny body. Flat simple 2D cut paper shapes with light stipple grain like reference, minimalist broad graphic landscape, NO detailed painting or 3D. Frog 50 percent of canvas height. No writing, no borders. Entirely new environment: Quiet summer night, frog kneeling on right admiring glowing golden fireflies dancing over a violet meadow, soft distant trees."
+  },
+  {
+    "asset": "fog-night-boat.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Image_002.png"
+    ],
+    "prompt": "Create one beautiful ultra wide 3:1 full bleed panoramic weather illustration. Use the EXACT frog character from the first reference closeup, circular head as tall as wide with two raised white eyes, tiny off-center smile high on face, tiny body, thin legs. Retain fine visible mottled paper noise over the whole green face, soft stippled shadow at bottom left. Same minimalist soft grainy midcentury 2D graphic design and muted palette as second reference. Original scene: foggy breezy night by a calm reed-lined lake. On the right at 64% across, frog sits on end of a short wooden jetty leaning toward a tiny glowing amber paper boat it has just set afloat, looking down left with delight. Frog about 55% of frame height. A few leaves drift through air. Wind-swept reeds, soft low ribbons of luminous mist between layered indigo hills and pale periwinkle water, a distant tiny cottage with warm windows, amber reflection. Beautiful atmospheric negative space. No bridges, moon, streetlights, hiking, backpack, scarf, outlines, text or border."
+  },
+  {
+    "asset": "wind-night-tent.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "User-provided screenshot, 2026-12-11 3.24.14 PM.heic",
+      "User-provided screenshot, 2026-12-11 3.24.26 PM.heic",
+      "User-provided screenshot, 2026-12-11 3.24.36 PM.heic",
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png"
+    ],
+    "prompt": "Create one full bleed ultra wide 3:1 weather illustration matching first three reference images exactly in style and frog proportions. Windy night. Use the bottom right activity pose from the last sheet. At 65% across, frog peeks out from a small blue tent holding a warm white cup, eyes looking left. Wind bends soft grass, three golden leaves blow over a deep indigo mountain lake, silhouettes of pine trees and distant soft periwinkle ridges in moonlight. No rain. Same circular green head, raised round white eyes and black pupils, tiny high smile, tiny body, thin limbs. Frog occupies 48% canvas height, feet above 84%. Soft painterly grain, calm atmospheric layers, broad open space, muted low contrast distant scenery, vivid green frog focal point. No backpack, no hiking, no clutter, no heavy grain, no text or margins. Single scene."
+  },
+  {
+    "asset": "rain-day-reading.jpg",
+    "kind": "reference-generated",
+    "tool": "built-in image_gen",
+    "references": [
+      "User-provided screenshot, 2026-12-11 3.24.14 PM.heic",
+      "User-provided screenshot, 2026-12-11 3.24.26 PM.heic",
+      "User-provided screenshot, 2026-12-11 3.24.36 PM.heic",
+      "https://oddfellows.tv/wp-content/uploads/2026/06/Oddfellows_Froggy_Activities_002-scaled.png"
+    ],
+    "prompt": "Create one full bleed ultra wide 3:1 weather illustration matching first three reference images exactly in style and frog proportions. Daytime drizzle. At 62% across, frog sits comfortably on a wooden park bench under a broad tree canopy reading an open coral red book, just like the top left reading pose on last sheet. Eyes looking down left. Soft blue pond, delicate rain rings and faint distant rain, misty green park. Same circular green head, raised round white eyes and black pupils, tiny high smile, tiny body, thin limbs. Frog occupies 48% canvas height, feet above 84%. Soft painterly grain, calm atmospheric layers, broad open space, muted low contrast distant scenery, vivid green frog focal point. No backpack, no hiking, no clutter, no heavy grain, no text or margins. Single scene."
+  }
+]

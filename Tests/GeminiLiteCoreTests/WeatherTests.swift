@@ -19,6 +19,7 @@ final class WeatherTests: XCTestCase {
         let now = ISO8601DateFormatter().date(from: "2026-12-07T02:00:00Z")!
         let place = WeatherClient.Place(name: "Providence", admin1: "Rhode Island", country: "United States", latitude: 41.8, longitude: -71.4)
         let today = try WeatherClient.decode(Self.fixture(now: now), place: place, input: .init(location: "Providence", unit: "fahrenheit"), now: now)
+        XCTAssertEqual(today.latitude, 41.8)
         XCTAssertEqual(today.selectedDay, 0); XCTAssertTrue(today.isToday(today.selected, now: now))
         XCTAssertLessThan(try today.modelFacts().utf8.count, 16_000)
         XCTAssertEqual(today.hours.count, 1) // Null hourly values are skipped, never displayed as zero.

@@ -1,33 +1,86 @@
 import SwiftUI
+import ImageIO
 import GeminiLiteCore
+
+// Serialize cold decodes and reuse the pixels when returning to a conversation.
+actor WeatherArtwork {
+    static let shared = WeatherArtwork()
+    private let cache = NSCache<NSString, CGImage>()
+
+    init() { cache.totalCostLimit = 48 * 1024 * 1024 }
+
+    func image(for name: String) -> CGImage? {
+        guard !Task.isCancelled else { return nil }
+        if let cached = cache.object(forKey: name as NSString) { return cached }
+        guard let url = Bundle.module.url(forResource: name, withExtension: "jpg", subdirectory: "Weather/Scenes"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        else { return nil }
+        cache.setObject(image, forKey: name as NSString, cost: image.bytesPerRow * image.height)
+        return image
+    }
+}
 
 struct WeatherCard: View {
     let snapshot: WeatherSnapshot
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
+    var refreshing = false
+    var refreshError: String?
+    var onRefresh: () -> Void = {}
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            VStack(alignment: .leading, spacing: 7) {
+                WeatherCardContent(snapshot: snapshot, now: context.date)
+                HStack(spacing: 6) {
+                    Link("Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+                    Text("· updated \(snapshot.fetchedAt.formatted(date: .omitted, time: .shortened))")
+                    Spacer()
+                    if refreshing { ProgressView().controlSize(.mini) }
+                    else if snapshot.canRefresh(now: context.date) { Button(action: onRefresh) { Image(systemName: "arrow.clockwise") }.buttonStyle(.plain).help("Refresh weather") }
+                }.font(.ui(size: 11)).foregroundStyle(Design.muted).padding(.horizontal, 5)
+                if let refreshError { Text(refreshError).font(.ui(size: 11)).foregroundStyle(Design.muted) }
+            }
+        }
+    }
+}
+
+struct WeatherCardContent: View {
+    let snapshot: WeatherSnapshot
+    let now: Date
     @State private var selected: Int
     @State private var expanded: Bool
     @State private var fahrenheit: Bool
-    init(snapshot: WeatherSnapshot) {
+    init(snapshot: WeatherSnapshot, now: Date) {
         self.snapshot = snapshot
+        self.now = now
         _expanded = State(initialValue: snapshot.presentation == .full)
         _selected = State(initialValue: min(max(0, snapshot.selectedDay), max(0, snapshot.days.count - 1)))
         _fahrenheit = State(initialValue: snapshot.preferredUnit == "fahrenheit")
     }
-    private var day: WeatherDay { snapshot.days[selected] }
-    private var current: WeatherCurrent? { snapshot.isToday(day) ? snapshot.current : nil }
-    private var condition: WeatherCondition { WeatherCondition(code: current?.code ?? day.code, isDay: current?.isDay ?? true) }
-    private var darkScene: Bool { condition.scene == "rain" || condition.scene == "night" }
+    private var day: WeatherDay { snapshot.days[min(max(0, selected), snapshot.days.count - 1)] }
+    private var current: WeatherCurrent? { snapshot.isToday(day, now: now) ? snapshot.current : nil }
+    private var condition: WeatherCondition { WeatherCondition(code: current?.code ?? day.code, isDay: scene.period != .night) }
+    private var scene: WeatherScene { WeatherScene.select(snapshot: snapshot, day: day, now: now) }
+    private var darkScene: Bool { scene.isDark }
     private var skyComponents: (Double, Double, Double) {
-        darkScene ? (0.137, 0.149, 0.165) : condition.scene == "snow" ? (0.960, 0.965, 0.970) : (0.965, 0.978, 0.992)
+        darkScene ? (0.039, 0.055, 0.078) : condition.scene == "snow" ? (0.960, 0.965, 0.970) : (0.965, 0.978, 0.992)
     }
     private var ink: Color { darkScene ? Color(red: 0.91, green: 0.93, blue: 0.97) : Color(red: 0.06, green: 0.15, blue: 0.20) }
     private var muted: Color { darkScene ? Color(red: 0.72, green: 0.77, blue: 0.84) : Color(red: 0.34, green: 0.40, blue: 0.44) }
     private var sky: Color { Color(.sRGB, red: skyComponents.0, green: skyComponents.1, blue: skyComponents.2, opacity: 1) }
-    private var nativeSky: NSColor { NSColor(srgbRed: skyComponents.0, green: skyComponents.1, blue: skyComponents.2, alpha: 1) }
     private func temperature(_ value: Double) -> String { snapshot.temperature(value, fahrenheit: fahrenheit) }
+    private static let formatters: NSCache<NSString, DateFormatter> = {
+        let cache = NSCache<NSString, DateFormatter>()
+        cache.countLimit = 64
+        return cache
+    }()
     private func date(_ value: Date, _ format: String) -> String {
-        let f = DateFormatter(); f.timeZone = snapshot.calendar.timeZone; f.dateFormat = format; return f.string(from: value)
+        let key = "\(Locale.current.identifier)/\(snapshot.timezone)/\(format)" as NSString
+        if let cached = Self.formatters.object(forKey: key) { return cached.string(from: value) }
+        let formatter = DateFormatter()
+        formatter.timeZone = snapshot.calendar.timeZone
+        formatter.dateFormat = format
+        Self.formatters.setObject(formatter, forKey: key)
+        return formatter.string(from: value)
     }
     private var hours: [WeatherHour] {
         if let current { return snapshot.hours.filter { $0.time > current.time } }
@@ -52,7 +105,9 @@ struct WeatherCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(current == nil ? "Forecast" : "Now").font(.ui(size: 13)).foregroundStyle(muted)
                         HStack(alignment: .center, spacing: 12) {
-                            Text(temperature(current?.temperature ?? day.high)).font(.ui(size: 56, weight: .medium)).tracking(-2).monospacedDigit()
+                            Text(temperature(current?.temperature ?? day.high))
+                                .font(.ui(size: 56, weight: .medium)).tracking(-2).monospacedDigit()
+                                .lineLimit(1).minimumScaleFactor(0.75)
                             weatherIcon(condition, size: 35)
                         }
                     }
@@ -64,7 +119,7 @@ struct WeatherCard: View {
                     }.multilineTextAlignment(.trailing)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 9) {
+                    LazyHStack(spacing: 9) {
                         if let current {
                             hourCell(temperature(current.temperature), symbol: WeatherCondition(code: current.code, isDay: current.isDay), label: "Now", chance: nil)
                         }
@@ -74,11 +129,8 @@ struct WeatherCard: View {
                         if hours.isEmpty { Text("Hourly forecast unavailable").font(.ui(size: 13)).foregroundStyle(.secondary) }
                     }
                 }.frame(height: 106)
-            }.padding(18).padding(.bottom, 170)
-                .background(alignment: .bottom) {
-                    illustration.frame(height: 190)
-                        .accessibilityHidden(true)
-                }
+            }.padding(18).padding(.bottom, -8)
+            illustration
             if expanded {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
@@ -90,7 +142,6 @@ struct WeatherCard: View {
                                 Text("\(temperature(item.high))/\(temperature(item.low))").font(.ui(size: 13)).monospacedDigit()
                             }.frame(width: 72).padding(.vertical, 10)
                                 .background(selected == index ? Color.white.opacity(darkScene ? 0.08 : 0.8) : .clear, in: RoundedRectangle(cornerRadius: 11))
-                                .overlay(RoundedRectangle(cornerRadius: 11).stroke(selected == index ? (darkScene ? Color.white.opacity(0.3) : Color.black.opacity(0.28)) : .clear, lineWidth: 0.75))
                         }.buttonStyle(.plain).accessibilityLabel("Forecast for \(date(item.date, "EEEE MMMM d"))").accessibilityAddTraits(selected == index ? .isSelected : [])
                     }
                 }.padding(.horizontal, 14).padding(.vertical, 10)
@@ -108,33 +159,76 @@ struct WeatherCard: View {
                 }
             }.padding(.horizontal, 18).padding(.top, 3).padding(.bottom, 15)
             }
-            Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
-                HStack(spacing: 6) {
-                    Text(expanded ? "Show less" : "Full forecast")
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .medium))
-                }.font(.ui(size: 13, weight: .medium)).foregroundStyle(muted)
-                    .padding(.horizontal, 20).padding(.vertical, 14)
-            }.buttonStyle(.plain)
+
 
         }
         .foregroundStyle(ink)
         .background(sky, in: RoundedRectangle(cornerRadius: 17))
         .clipShape(RoundedRectangle(cornerRadius: 17))
-        .overlay(RoundedRectangle(cornerRadius: 17).stroke(Design.border, lineWidth: 0.8))
         .frame(maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: snapshot.fetchedAt) { _, _ in selected = min(max(0, snapshot.selectedDay), max(0, snapshot.days.count - 1)) }
         .accessibilityElement(children: .contain).accessibilityLabel("Weather for \(snapshot.location)")
-        .help("Forecast: Open-Meteo. Illustration: Oddfellows × Google. Fetched \(date(snapshot.fetchedAt, "MMM d, h:mm a")).")
+        .help("Forecast: Open-Meteo. Froggy references: Oddfellows × Google. Fetched \(date(snapshot.fetchedAt, "MMM d, h:mm a")).")
     }
+    @State private var banner: (name: String, image: CGImage)?
     private var illustration: some View {
-        Group {
-            if let url = Bundle.module.url(forResource: condition.scene + "-motion", withExtension: "mp4", subdirectory: "Weather") {
-                WeatherMotion(url: url,
-                              poster: Bundle.module.url(forResource: condition.scene + "-poster", withExtension: "jpg", subdirectory: "Weather"),
-                              playing: !reduceMotion && scenePhase == .active,
-                              staticFrame: reduceMotion, sky: nativeSky)
+        let scene = self.scene
+        return GeometryReader { geometry in
+            if let banner, banner.name == scene.resource {
+                let artwork = banner.image
+                let ratio = CGFloat(artwork.width) / CGFloat(artwork.height)
+                let height = max(geometry.size.width / ratio, geometry.size.height * 0.93)
+                let width = height * ratio
+                let left = min(0, max(geometry.size.width - width,
+                    geometry.size.width * 0.42 - width * scene.subjectX))
+                let unusedHeight = geometry.size.height - height
+                let top = unusedHeight >= 0 ? unusedHeight * 0.55 : unusedHeight * 0.35
+                let start = max(0, top / geometry.size.height)
+                let end = min(1, (top + height) / geometry.size.height)
+                let fade = (end - start) * (darkScene ? 0.20 : 0.28)
+                Image(decorative: artwork, scale: 1)
+                    .resizable()
+                    .frame(width: width, height: height)
+                    .position(x: left + width / 2, y: top + height / 2)
+                    .clipped()
+                    .mask {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: start),
+                            .init(color: .black.opacity(0.10), location: start + fade * 0.25),
+                            .init(color: .black.opacity(0.50), location: start + fade * 0.52),
+                            .init(color: .black.opacity(0.88), location: start + fade * 0.79),
+                            .init(color: .black, location: start + fade),
+                            .init(color: .black, location: end - 0.18),
+                            .init(color: .black.opacity(0.65), location: end - 0.09),
+                            .init(color: .clear, location: end)
+                        ], startPoint: .top, endPoint: .bottom)
+                    }
             }
         }
+        .task(id: scene.resource) {
+            guard banner?.name != scene.resource,
+                  let image = await WeatherArtwork.shared.image(for: scene.resource),
+                  !Task.isCancelled else { return }
+            banner = (scene.resource, image)
+        }
+        .accessibilityHidden(true)
+        .aspectRatio(3, contentMode: .fit)
+        .padding(.bottom, 26)
+        .background(sky)
+        .overlay(alignment: .bottomLeading) {
+            forecastToggle.padding(.leading, 18).padding(.bottom, 12)
+        }
+    }
+    private var forecastToggle: some View {
+            Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Text(expanded ? "Show less" : "Full forecast")
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .medium))
+                }.font(.ui(size: 13, weight: .medium)).foregroundStyle(ink)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain)
     }
     private func unitButton(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title).font(.ui(size: 13, weight: active ? .semibold : .regular)).foregroundStyle(active ? ink : muted).padding(5) }.buttonStyle(.plain).accessibilityLabel("Use \(title == "°C" ? "Celsius" : "Fahrenheit")")
