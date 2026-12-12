@@ -1,4 +1,4 @@
-# Gemini Lite
+# <img src="Sources/GeminiLite/Resources/ProviderIcons/google.png" width="30" height="30" align="absmiddle" alt=""> Gemini Lite
 
 **Gemini Lite uses generative UI to match the interface to the question.**
 
@@ -14,8 +14,10 @@ Scroll through a live forecast to find a dry hour for a walk. Switch a chart fro
 **Future Goals**<br>
 I want to add interactive maps, timelines and simulations, then connect them so a change in one view updates the others. Pick a hiking route and see the forecast along the trail at each hour. Move a departure time and see which stretches you’d walk in the rain. In a system diagram, change the number of workers and watch how a simulated queue responds.
 
-**My standard for generative UI**<br>
-I believe a visual should earn the space it takes. I want every chart to show where its numbers came from, every simulation to explain its assumptions and every interaction to work with a keyboard. When data is missing or stale, the interface should say so. When a sentence is clearer, use a sentence.
+**My standards for interface design and user experience**<br>
+I hold generated interfaces to the same high standards as screens I design by hand. Labels should stay legible, controls should respond immediately, and motion should help people follow what changed.
+
+I also want people to know when they can trust an answer. Charts should cite their sources, simulations should explain their assumptions, and missing or outdated data should be easy to spot. When a sentence is clearer, use a sentence.
 
 [Download Gemini Lite v0.1.0 and read the installation guide](https://github.com/jaiminjariwala/Gemini-Lite/releases/tag/v0.1.0) · Apple silicon · macOS 14 or later
 
