@@ -101,7 +101,14 @@ enum Credentials {
     }
 
     static func write(_ token: String, host: String) throws {
-        try lock.withLock { try saveItem(token, host: host, replacing: true) }
+        try lock.withLock {
+            try saveItem(token, host: host, replacing: true)
+            let saved = lookup(host: host, service: geminiService, interactive: false)
+            guard saved.status == errSecSuccess, saved.value == token else {
+                let status = saved.status == errSecSuccess ? errSecAuthFailed : saved.status
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+            }
+        }
     }
 
     private static func saveItem(_ token: String, host: String, replacing: Bool, service: String = geminiService, label: String = "Gemini Lite API key") throws {

@@ -32,6 +32,12 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 swift scripts/make-icon.swift "$app/Contents/Resources/GeminiLite.icns"
 bash scripts/build-vault.sh "$app"
+# A private XPC audit session breaks noninteractive Keychain writes (-25293).
+vault_plist="$app/Contents/XPCServices/GeminiLiteKeychain.xpc/Contents/Info.plist"
+if [[ "$(plutil -extract XPCService.JoinExistingSession raw -expect bool "$vault_plist")" != true ]]; then
+  echo "Keychain helper must join the app's login session" >&2
+  exit 1
+fi
 scripts/sign-app.sh "$app"
 # Keep the installed bundle intact until the replacement is fully signed.
 if [[ -d "$installed" ]]; then mv "$installed" "$staging/previous.app"; fi

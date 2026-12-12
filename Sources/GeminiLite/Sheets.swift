@@ -41,7 +41,7 @@ struct ConnectionSheet: View {
                     .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(hairline, lineWidth: 0.5).allowsHitTesting(false) }
                     .disabled(checking)
                     .onChange(of: token) { _, _ in error = nil; status = nil }
-                Label("Saved securely in macOS Keychain", systemImage: "lock")
+                Label("Uses macOS Keychain", systemImage: "lock")
                     .foregroundStyle(.secondary)
             }
             if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
@@ -115,7 +115,9 @@ struct ConnectionSheet: View {
                         try await Task.detached { try Credentials.write(credential, host: host) }.value
                     }
                     store.connection = config; store.sessionToken = credential; store.persist(); dismiss(); store.resumePendingConnectionSend()
-                } catch { self.error = error.localizedDescription }
+                } catch {
+                    self.error = "Couldn’t verify the saved key. Make sure your login Keychain is unlocked, then try Save again."
+                }
             }
         } catch { self.error = error.localizedDescription }
     }

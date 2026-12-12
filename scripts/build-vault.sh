@@ -12,7 +12,11 @@ cat > "$dest/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>XPC!</string>
 <key>CFBundleExecutable</key><string>GeminiLiteKeychain</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>XPCService</key><dict><key>ServiceType</key><string>Application</string></dict>
+<key>XPCService</key><dict>
+  <key>ServiceType</key><string>Application</string>
+  <!-- Use the app's unlocked login keychain instead of a separate audit session. -->
+  <key>JoinExistingSession</key><true/>
+</dict>
 </dict></plist>
 PLIST
 # Compile independently of SwiftPM and the chat/editor resources so ordinary
