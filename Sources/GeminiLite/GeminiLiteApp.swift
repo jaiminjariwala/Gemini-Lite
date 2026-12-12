@@ -236,11 +236,9 @@ struct WorkspaceView: View {
                                         HStack {
                                             Spacer(minLength: 30)
                                             VStack(alignment: .leading, spacing: 4) {
-                                                if let selection = turn.canvasSelection, selection.area == nil {
-                                                    Text(verbatim: selection.displayTitle)
-                                                        .font(.ui(size: 12, weight: .medium))
-                                                        .foregroundStyle(Design.muted)
-                                                        .lineLimit(1)
+                                                if let selection = turn.canvasSelection {
+                                                    CanvasSelectionPreview(selection: selection, turnID: turn.id, turns: store.turns)
+                                                        .padding(.bottom, 3)
                                                 }
                                                 ChatText(
                                                     markdown: turn.text,

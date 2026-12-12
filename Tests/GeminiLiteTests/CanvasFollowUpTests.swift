@@ -50,6 +50,20 @@ private final class FollowUpProtocol: URLProtocol, @unchecked Sendable {
         XCTAssertEqual(store.attachments.map(\.label.name), ["notes.txt"])
         XCTAssertNil(store.canvasSelection)
     }
+    func testAreaPreviewSurvivesSendAndReloadWithoutEnteringTheModelPrompt() async throws {
+        let store = store()
+        var region = selection
+        region.area = [10, 20, 200, 100]
+        region.previewPNG = "data:image/png;base64,ZmFrZQ=="
+        store.askAboutCanvas(region, prompt: "Remove this", revision: store.canvasRevision)
+        try await finished(store)
+        let saved = try JSONEncoder().encode(store.turns)
+        let restored = try JSONDecoder().decode([ChatTurn].self, from: saved)
+        let target = try XCTUnwrap(restored.last(where: { $0.role == "user" })?.canvasSelection)
+        XCTAssertEqual(target, region)
+        XCTAssertFalse(target.referenceText.contains("base64"))
+    }
+
     func testSelectionSuccessPreservesMainDraftAndAttachments() async throws {
         let store = store()
         store.askAboutCanvas(selection, prompt: "Rename to Add to cart", revision: store.canvasRevision)

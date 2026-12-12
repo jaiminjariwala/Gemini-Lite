@@ -11,6 +11,8 @@ public struct CanvasSelection: Codable, Equatable, Sendable {
     public var elementIDs: [String]
     /// Scene coordinates in left, top, right, bottom order, independent of viewport zoom.
     public var area: [Int]?
+    /// Local chat presentation only. Never included in referenceText.
+    public var previewPNG: String?
     public var summary: String
     public init(elementIDs: [String], summary: String) { self.elementIDs = elementIDs; self.summary = summary }
     public func validated() throws -> CanvasSelection {
@@ -24,7 +26,7 @@ public struct CanvasSelection: Codable, Equatable, Sendable {
     }
     // Existing chats store "id (type) at x,y, width×height — title" per element.
     public var displayTitle: String {
-        if area != nil { return "Selected area" }
+        if elementIDs.isEmpty { return "Selected area" }
         guard elementIDs.count == 1 else { return "\(elementIDs.count) selected items" }
         let rows = summary.components(separatedBy: .newlines)
         for row in rows {

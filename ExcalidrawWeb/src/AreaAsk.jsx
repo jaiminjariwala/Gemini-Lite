@@ -1,8 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {sceneCoordsToViewportCoords} from '@excalidraw/excalidraw';
+import googleIcon from '../../Sources/GeminiLite/Resources/ProviderIcons/google.png';
+import {selectionContext} from './selection.mjs';
+import {getCommonBounds,sceneCoordsToViewportCoords} from '@excalidraw/excalidraw';
 import {areaSelection,region} from './area-selection.mjs';
 
-export function AreaAsk({editor,active,toggle,onAsk,revision}){
+export function AreaAsk({editor,detail,active,toggle,onAsk,revision}){
   const drag=useRef(null);
   const [rect,setRect]=useState(null);
   const [selection,setSelection]=useState(null);
@@ -20,6 +22,22 @@ export function AreaAsk({editor,active,toggle,onAsk,revision}){
     };
   },[active,toggle]);
 
+  function startAsking(){
+    if(!active && editor){
+      const state=editor.getAppState();
+      const picked=selectionContext(editor.getSceneElements(),detail ? {} : state.selectedElementIds,detail?.codexNodeID);
+      if(picked){
+        const [x,y,r,b]=getCommonBounds(picked.elements);
+        const viewport=(sceneX,sceneY)=>sceneCoordsToViewportCoords({sceneX,sceneY},state);
+        const bounds=detail?.highlight ?? region(viewport(x,y),viewport(r,b));
+        const sceneX=v=>Math.round((v-state.offsetLeft)/state.zoom.value-state.scrollX);
+        const sceneY=v=>Math.round((v-state.offsetTop)/state.zoom.value-state.scrollY);
+        setRect(bounds);
+        setSelection({...picked.selection,area:[sceneX(bounds.left),sceneY(bounds.top),sceneX(bounds.right),sceneY(bounds.bottom)]});
+      }
+    }
+    toggle();
+  }
   function pick(e,finish){
     const state=editor.getAppState();
     const toScene=p=>({x:(p.x-state.offsetLeft)/state.zoom.value-state.scrollX,
@@ -51,12 +69,9 @@ export function AreaAsk({editor,active,toggle,onAsk,revision}){
   const bottomLimit=innerHeight-(innerWidth<=680 ? 124 : 74);
   const above=rect && rect.bottom+124>bottomLimit && rect.top>=136;
   return <>
-    <button className="area-toggle flow-controls" type="button" aria-label="Ask Gemini Lite about an area"
-      title="Ask Gemini Lite about an area" aria-pressed={active} onClick={toggle}>
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/>
-        <path d="M12 6Q13 11 18 12Q13 13 12 18Q11 13 6 12Q11 11 12 6" fill="currentColor"/>
-      </svg>Ask Gemini Lite
+    <button className="area-toggle flow-controls" type="button"
+      aria-pressed={active} onClick={startAsking}>
+      <img src={googleIcon} alt="" aria-hidden="true"/>Ask Gemini Lite
     </button>
     {active && <div className="area-layer flow-controls" onWheel={e=>e.preventDefault()}
       onPointerDown={e=>{
@@ -74,14 +89,13 @@ export function AreaAsk({editor,active,toggle,onAsk,revision}){
         pick(e,true);drag.current=null;
       }}>
       {rect && <div className="area-highlight" style={{left:rect.left,top:rect.top,width:rect.right-rect.left,height:rect.bottom-rect.top}}/>}
-      {!selection && !drag.current && <span className="area-guide">Click a component or drag over an area · Esc to cancel</span>}
       {selection && rect && <div className="selection-ask area-question" style={{width,
         left:Math.max(12,Math.min(rect.right+12,innerWidth-width-12)),
         top:above ? Math.min(bottomLimit,rect.top-12) : Math.max(12,Math.min(rect.bottom+12,bottomLimit-112)),
         transform:above ? 'translateY(-100%)' : undefined}}
         onPointerDown={e=>e.stopPropagation()}>
         <form onSubmit={submit} className="selection-composer">
-          <textarea autoFocus rows={1} maxLength={4000} placeholder="Ask Gemini Lite" aria-label="Ask about this area"
+          <textarea autoFocus rows={1} maxLength={4000} placeholder="What should change here?" aria-label="Ask about this area"
             value={prompt} onChange={e=>{setPrompt(e.target.value);e.target.style.height='32px';e.target.style.height=Math.min(96,e.target.scrollHeight)+'px';}}
             onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing)submit(e);}}/>
           <button type="submit" disabled={!prompt.trim()} aria-label="Send question">

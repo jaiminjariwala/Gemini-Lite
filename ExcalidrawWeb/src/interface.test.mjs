@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {interfaceElements,upgradeInterfaceContainers} from './interface.mjs';
-import {selectionContext,askPosition} from './selection.mjs';
+import {selectionContext} from './selection.mjs';
 import {skeletonForGraph,wireframeSkeleton,filesForGraph} from './scene.mjs';
 const widget=(kind,id='control')=>({id,title:'Search products',service:'',detail:'',x:100,y:120,width:220,height:48,ui:{kind}});
 test('frontend controls render actual editable visual primitives',()=>{
@@ -31,7 +31,6 @@ test('selection context follows edited visible labels, groups, deletion and insp
  assert.equal(selectionContext(elements,{}),null);
  const service=[{id:'api',type:'rectangle',x:0,y:0,width:96,height:96,customData:{codexNodeID:'api',title:'API'}}];
  assert.deepEqual(selectionContext(service,{},'api').selection.elementIDs,['api']);
- const p=askPosition({left:900,top:700,right:1000,bottom:760},{width:1100,height:800});assert.ok(p.left+p.width<=1088);assert.ok(p.top+230<=800);
 });
 
 test('composed product cards render authored copy once without generated labels',()=>{

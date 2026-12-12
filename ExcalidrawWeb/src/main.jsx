@@ -8,8 +8,8 @@ import { revealStages } from './diagram-reveal.mjs';
 import {upgradeServiceImages} from './icon-upgrade.mjs';
 import {restyleDiagram} from './diagram-style.mjs';
 import {upgradeInterfaceContainers} from './interface.mjs';
-import { SelectionAsk } from './SelectionAsk.jsx';
 import { CanvasHeaderProvider } from './CanvasHeaderProvider.jsx';
+import { selectionPreview } from './selection-preview.mjs';
 import { AreaAsk } from './AreaAsk.jsx';
 import { serviceAt, insideService, placeServicePopover, selectedService } from './service-popover.mjs';
 import { googleCloudPricing } from './google-cloud-pricing.mjs';
@@ -224,6 +224,17 @@ function App() {
     const close = event => { if(document.querySelector('.selection-ask form, .dropdown-menu'))return; if(event.key==='Escape' && selectedDetail) { event.stopImmediatePropagation(); closeDetail(); } };
     window.addEventListener('keydown',close,true);return()=>window.removeEventListener('keydown',close,true);
   },[]);
+  async function sendSelection(message) {
+    const generation=loadGeneration;
+    let previewPNG;
+    try {
+      previewPNG=await selectionPreview(editor,message.selection);
+    } catch {
+      // An unavailable image must never suppress the follow-up itself.
+    }
+    if(generation===loadGeneration && message.revision===revision)
+      post({...message,previewPNG:previewPNG??null});
+  }
   const pinnedPricing = detail && priceFor(detail);
   return <><div ref={editorSurface} className="diagram-editor" data-tools-visible={toolsVisible}><Excalidraw
     excalidrawAPI={value => { if (api === value) return; api = value; setEditor(value); post({type:'ready'}); }}
@@ -263,13 +274,12 @@ function App() {
         {toolsVisible && <path d="m10.5 6-2 2 2 2" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round"/>}
       </svg>
     </button>
-    <AreaAsk key={epoch} editor={editor} active={asking} revision={revision} onAsk={post}
+    <AreaAsk key={epoch} editor={editor} detail={detail} active={asking} revision={revision} onAsk={sendSelection}
       toggle={()=>{
         closeDetail();
         if(!asking)editor?.updateScene({appState:{selectedElementIds:{},selectedGroupIds:{}},captureUpdate:CaptureUpdateAction.NEVER});
         setAsking(value=>!value);
       }}/>
-    {!asking && !detail && <SelectionAsk editor={editor} revision={()=>revision} onAsk={post} epoch={epoch}/>}
     {detail && <>
       <div className="service-selection-ring" aria-hidden="true" style={{left:detail.highlight.left-4,top:detail.highlight.top-4,width:detail.highlight.right-detail.highlight.left+8,height:detail.highlight.bottom-detail.highlight.top+8}}/>
       <aside className="service-detail" role="dialog" aria-label="Why this service is used" style={{left:detail.left,top:detail.top,maxHeight:detail.maxHeight}} onPointerDown={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()}>
@@ -287,7 +297,6 @@ function App() {
             <PricingDetails pricing={pinnedPricing} onOpenLink={url=>post({type:'openPricing',url})}/>
           </details>}
         </div>
-        <SelectionAsk key={detail.codexNodeID} editor={editor} inspectionID={detail.codexNodeID} revision={()=>revision} onAsk={post} epoch={epoch}/>
       </aside>
     </>}
   </>}</>;

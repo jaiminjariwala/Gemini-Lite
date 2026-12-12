@@ -63,7 +63,13 @@ struct ExcalidrawPanel: NSViewRepresentable {
             case "askSelection":
                 guard previewGraph == nil, let revision = body["revision"] as? Int, let prompt = body["prompt"] as? String,
                       let selection = body["selection"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: selection), data.count <= 40_000 else { return }
-                do { store.askAboutCanvas(try JSONDecoder().decode(CanvasSelection.self, from: data), prompt: prompt, revision: revision) }
+                do {
+                    var target = try JSONDecoder().decode(CanvasSelection.self, from: data)
+                    if let preview = body["previewPNG"] as? String, preview.hasPrefix("data:image/png;base64,"), preview.utf8.count <= 480_000 {
+                        target.previewPNG = preview
+                    }
+                    store.askAboutCanvas(target, prompt: prompt, revision: revision)
+                }
                 catch { store.error = error.localizedDescription }
             case "selectCloudVariant":
                 guard previewGraph == nil, let revision = body["revision"] as? Int,
