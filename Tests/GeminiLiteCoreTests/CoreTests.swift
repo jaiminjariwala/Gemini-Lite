@@ -2,6 +2,16 @@ import XCTest
 @testable import GeminiLiteCore
 
 final class ArchitectureTests: XCTestCase {
+    func testCanvasRegion() throws {
+        var selection = CanvasSelection(elementIDs: [], summary: "Empty canvas area")
+        XCTAssertThrowsError(try selection.validated())
+        selection.area = [-10, 20, 100, 200]
+        let decoded = try JSONDecoder().decode(CanvasSelection.self, from: JSONEncoder().encode(selection))
+        XCTAssertTrue(try decoded.validated().referenceText.contains("[-10, 20, 100, 200]"))
+        selection.area = [10, 20, 0, 50]
+        XCTAssertThrowsError(try selection.validated())
+    }
+
     func testExampleAndRoundTrip() throws {
         let graph = try Architecture.example.validated()
         XCTAssertEqual(try JSONDecoder().decode(Architecture.self, from: JSONEncoder().encode(graph)), graph)

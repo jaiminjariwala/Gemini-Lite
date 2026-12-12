@@ -1,6 +1,7 @@
 import Foundation
 
 public struct ExcalidrawScene: Codable, Equatable, Sendable {
+    public static let currentPreviewStyleVersion = 14
     public let json: String
     public let previewPNG: String?
     public let previewStyleVersion: Int?
