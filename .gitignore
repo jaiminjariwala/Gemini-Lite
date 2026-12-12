@@ -7,3 +7,6 @@ Sources/GeminiLite/Resources/Excalidraw/
 .env
 .env.*
 *.log
+
+# Local generated previews and design exports
+/output/

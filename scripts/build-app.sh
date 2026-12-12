@@ -4,7 +4,10 @@ cd "$(dirname "$0")/.."
 if [ ! -d ExcalidrawWeb/node_modules ]; then npm ci --prefix ExcalidrawWeb --no-audit --no-fund; fi
 npm run build --prefix ExcalidrawWeb
 swift build -c release
-app="$PWD/.build/Gemini Lite.app"
+installed="$PWD/.build/Gemini Lite.app"
+staging="$(mktemp -d "$PWD/.build/.gemini-app.XXXXXX")"
+trap 'rm -rf "$staging"' EXIT
+app="$staging/Gemini Lite.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp .build/release/GeminiLite "$app/Contents/MacOS/GeminiLite"
 cp -R .build/release/GeminiLite_GeminiLite.bundle "$app/Contents/Resources/"
@@ -28,6 +31,18 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 swift scripts/make-icon.swift "$app/Contents/Resources/GeminiLite.icns"
-codesign --force --deep --sign - "$app"
-printf 'Built: %s\n' "$app"
-du -sh "$app"
+bash scripts/build-vault.sh "$app"
+scripts/sign-app.sh "$app"
+# Keep the installed bundle intact until the replacement is fully signed.
+if [[ -d "$installed" ]]; then mv "$installed" "$staging/previous.app"; fi
+if ! mv "$app" "$installed"; then
+  if [[ -d "$staging/previous.app" ]]; then
+    if ! mv "$staging/previous.app" "$installed"; then
+      trap - EXIT
+      printf 'Previous app preserved at %s\n' "$staging/previous.app" >&2
+    fi
+  fi
+  exit 1
+fi
+printf 'Built: %s\n' "$installed"
+du -sh "$installed"

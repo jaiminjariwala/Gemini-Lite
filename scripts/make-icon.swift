@@ -18,7 +18,6 @@ for (size, filename) in [(16,"icon_16x16"),(32,"icon_16x16@2x"),(32,"icon_32x32"
     NSGraphicsContext.restoreGraphicsState()
     let rep = bitmap
     try rep.representation(using: .png, properties: [:])!.write(to: iconset.appendingPathComponent(filename + ".png"))
-    if size == 1024 { try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "/tmp/gemini-lite-icon-preview.png")) }
 }
 let task = Process(); task.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 task.arguments = ["-c", "icns", iconset.path, "-o", output.path]
