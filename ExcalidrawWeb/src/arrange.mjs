@@ -8,7 +8,7 @@ export function editedGraph(elements){
  const nodes=bases.map(e=>({id:e.id,title:nodeTitle(live,e.id),service:live.find(t=>t.id===`${e.id}-service`)?.text||e.customData.service||'',detail:e.customData.responsibilities||'',parentID:e.customData.parentID,shape:e.type==='ellipse'?'ellipse':e.type==='diamond'?'diamond':'roundedRectangle',color:palette[e.backgroundColor]||'blue',x:0,y:0}));
  const edges=live.filter(e=>e.type==='arrow'&&ids.has(e.startBinding?.elementId)&&ids.has(e.endBinding?.elementId)).map(e=>({id:e.id,source:e.startBinding.elementId,target:e.endBinding.elementId,label:live.find(t=>t.id===`${e.id}-label`||t.containerId===e.id)?.text||''}));
  const flows=live.find(e=>e.id==='gemini-task')?.customData?.diagramFlows||[];
- return {title:live.find(e=>e.id==='gemini-task-text')?.text.replace(/^Task: /,'')||'Architecture',nodes,groups,edges,flows,constraints:[],notes:[]};
+ return {presentation:live.find(e=>e.id==='gemini-task')?.customData?.presentation,title:live.find(e=>e.id==='gemini-task-text')?.text.replace(/^Task: /,'')||'Architecture',nodes,groups,edges,flows,constraints:[],notes:[]};
 }
 export function managedElementIDs(elements){
  const bases=new Set(elements.filter(e=>e.customData?.codexNodeID||e.customData?.codexGroupID||e.customData?.codexEdgeID).map(e=>e.id));

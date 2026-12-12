@@ -12,13 +12,12 @@ function independentContainers(graph,sizeFor,captionFor,headerHeight){
  const rootID=id=>{let n=byID.get(id);while(n?.parentID)n=byID.get(n.parentID);return n?.id;};
  const roots=groups.filter(g=>!g.parentID);
  if(graph.direction==='down'||roots.length<2||graph.nodes.some(n=>!n.parentID)||graph.edges.some(e=>!graph.nodes.some(n=>n.id===e.source)||!graph.nodes.some(n=>n.id===e.target)||rootID(e.source)===rootID(e.target)))return null;
- const boxes=new Map();
  function measure(group){
   const children=entities.filter(n=>n.parentID===group.id).map(n=>groups.some(g=>g.id===n.id)?measure(n):{...n,...sizeFor(n),caption:captionFor(n)?.height||0});
   const horizontal=group.direction==='right',gap=45;
   const width=72+(horizontal?children.reduce((v,n)=>v+n.width,0)+Math.max(0,children.length-1)*gap:Math.max(180,...children.map(n=>n.width)));
   const height=102+(horizontal?Math.max(80,...children.map(n=>n.height+(n.caption||0))):children.reduce((v,n)=>v+n.height+(n.caption||0),0)+Math.max(0,children.length-1)*gap);
-  const box={...group,width,height,children};boxes.set(group.id,box);return box;
+  return {...group,width,height,children};
  }
  const containers=roots.map(measure),nodes=[],laidGroups=[];
  function place(box,x,y){
@@ -49,7 +48,7 @@ function independentContainers(graph,sizeFor,captionFor,headerHeight){
  }
  return {width:x-180,height:Math.max(...containers.map(g=>g.height)),nodes,groups:laidGroups,edges};
 }
-export async function compoundLayout(graph,sizeFor,captionFor,headerHeight){
+export async function compoundLayout(graph,sizeFor,captionFor,headerHeight,preferredAxis){
  const independent=independentContainers(graph,sizeFor,captionFor,headerHeight);if(independent)return independent;
  const groups=graph.groups||[],groupIDs=new Set(groups.map(g=>g.id));
  async function candidate(direction,wrapped=false){
@@ -57,13 +56,23 @@ export async function compoundLayout(graph,sizeFor,captionFor,headerHeight){
    'elk.algorithm':'layered','elk.direction':direction,'elk.hierarchyHandling':'INCLUDE_CHILDREN','elk.edgeRouting':'ORTHOGONAL',
    'elk.layered.cycleBreaking.strategy':'GREEDY_MODEL_ORDER',
    'elk.layered.nodePlacement.favorStraightEdges':'true','elk.layered.unnecessaryBendpoints':'false',
-   'elk.spacing.nodeNode':'46','elk.layered.spacing.nodeNodeBetweenLayers':'68','elk.spacing.edgeNode':'28','elk.spacing.edgeEdge':'22',
+   'elk.spacing.nodeNode':preferredAxis?'36':'46','elk.layered.spacing.nodeNodeBetweenLayers':preferredAxis?'36':'68','elk.spacing.edgeNode':'28','elk.spacing.edgeEdge':'22',
    'elk.spacing.portPort':'28','elk.spacing.labelNode':'18','elk.spacing.labelLabel':'20','elk.edgeLabels.inline':'false','elk.edgeLabels.placement':'CENTER',
    'elk.padding':'[top=42,left=24,bottom=28,right=24]',
    ...(wrapped?{'elk.layered.wrapping.strategy':'MULTI_EDGE','elk.aspectRatio':'1.35'}:{})
   };
   const byID=new Map();
-  for(const group of groups)byID.set(group.id,{id:group.id,children:[],labels:[{text:group.title,width:Math.max(100,group.title.length*14),height:30}],layoutOptions:{...options,'elk.layered.cycleBreaking.strategy':'GREEDY','elk.direction':group.direction==='down'?'DOWN':group.direction==='right'?'RIGHT':direction,'elk.nodeLabels.placement':'INSIDE H_LEFT V_TOP'}});
+  // The canvas draws group titles itself. An ELK label reserves an extra side lane.
+  for (const group of groups) {
+   byID.set(group.id, {id:group.id, children:[], layoutOptions:{
+    ...options,
+    'elk.layered.cycleBreaking.strategy':'GREEDY',
+    'elk.direction':group.direction === 'down' ? 'DOWN' : group.direction === 'right' ? 'RIGHT' : direction,
+    'elk.padding':'[top=64,left=24,bottom=28,right=24]',
+    'elk.nodeSize.constraints':'[MINIMUM_SIZE]',
+    'elk.nodeSize.minimum':`(${Math.max(100, group.title.length * 14 + 48)}, 110)`
+   }});
+  }
   for(const node of graph.nodes){
    const caption=captionFor(node);
    byID.set(node.id,{id:node.id,...sizeFor(node),labels:caption?[{text:caption.text,width:caption.width,height:caption.height}]:[],layoutOptions:{'elk.nodeLabels.placement':caption?.left!==undefined?'OUTSIDE H_LEFT V_BOTTOM':'OUTSIDE H_CENTER V_BOTTOM'}});
@@ -76,17 +85,22 @@ export async function compoundLayout(graph,sizeFor,captionFor,headerHeight){
   const entities=new Map([...groups,...graph.nodes].map(n=>[n.id,n]));
   const order=[...groups,...graph.nodes].map(n=>n.id);
   const ancestry=id=>{const chain=[id];let parent=entities.get(id)?.parentID;while(parent){chain.unshift(parent);parent=entities.get(parent)?.parentID;}return chain;};
+  const authoredPosition = new Map();
+  if(preferredAxis) graph.nodes.forEach((node,index)=>{for(const id of ancestry(node.id))if(!authoredPosition.has(id))authoredPosition.set(id,index);});
+  const position = id => authoredPosition.get(id) ?? order.indexOf(id);
   for(const edge of root.edges){
    const source=edge.sources[0],target=edge.targets[0],a=ancestry(source),b=ancestry(target);
    let common=0;while(common<Math.min(a.length,b.length)&&a[common]===b[common])common++;
    const parent=common?entities.get(a[common-1]):null;
    const axis=parent?.direction==='down'?'DOWN':parent?.direction==='right'?'RIGHT':direction;
-   const forward=order.indexOf(a[common]||source)<=order.indexOf(b[common]||target);
+   const forward=position(a[common]||source)<=position(b[common]||target);
    const sides=axis==='RIGHT'?(forward?['EAST','WEST']:['WEST','EAST']):(forward?['SOUTH','NORTH']:['NORTH','SOUTH']);
    for(const [index,id] of [source,target].entries()){
     const node=byID.get(id),portID=`${edge.id}:${index}`;
     node.layoutOptions['elk.portConstraints']='FIXED_SIDE';
-    (node.ports||=[]).push({id:portID,width:0,height:0,layoutOptions:{'elk.port.side':sides[index]}});
+    const side = sides[index] === 'SOUTH' && !node.children && captionFor(entities.get(id))
+      ? (index === 0 ? 'EAST' : 'WEST') : sides[index];
+    (node.ports||=[]).push({id:portID,width:0,height:0,layoutOptions:{'elk.port.side':side}});
     if(index===0)edge.sources=[portID];else edge.targets=[portID];
    }
   }
@@ -109,6 +123,7 @@ export async function compoundLayout(graph,sizeFor,captionFor,headerHeight){
   collectEdges(laid);
   return {width:laid.width,height:laid.height,nodes:graph.nodes.map(n=>({...n,...sizeFor(n),x:nodeMap.get(n.id).x,y:nodeMap.get(n.id).y})),groups:groups.map(g=>({...g,x:nodeMap.get(g.id).x,y:nodeMap.get(g.id).y,width:nodeMap.get(g.id).width,height:nodeMap.get(g.id).height})),edges:graph.edges.map(e=>({...e,route:edgeMap.get(e.id)}))};
  }
+ if(preferredAxis)return candidate(preferredAxis);
  const down=await candidate('DOWN'),right=await candidate('RIGHT');
  const candidates=[down,right,...foldedCandidates(graph,sizeFor,captionFor,headerHeight)];
  if(!groups.length&&graph.nodes.length>=5){try{candidates.push(await candidate('RIGHT',true));}catch{/* Compound/port combinations may not support wrapping; keep valid layouts. */}}

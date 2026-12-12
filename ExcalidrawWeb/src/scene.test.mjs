@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { skeletonForGraph, safeAppState, layoutGraph, filesForGraph, serviceFor, roundedWaypoints } from './scene.mjs';
+import { skeletonForGraph, safeAppState, layoutGraph, filesForGraph, serviceFor, roundedWaypoints, fitTaskHeader } from './scene.mjs';
 const graph = {
  title:'Video streaming MVP',
  nodes:[['client','Viewer','Web app'],['api','Application API','AWS Lambda'],['catalog','Catalog','PostgreSQL'],['cdn','Video delivery','CloudFront'],['storage','Video files','Amazon S3'],['queue','Encoding jobs','Amazon SQS'],['worker','Video encoder','Amazon EC2']].map(([id,title,service])=>({id,title,service,detail:`Why ${title} is needed`,x:0,y:0})),
@@ -49,12 +49,13 @@ test('whiteboard presentation matches the reference vocabulary',async()=>{
  }
 });
 
-test('cloud nodes use their actual vendor icons without blue containers',async()=>{
+test('GCP nodes use official artwork inside readable service cards',async()=>{
  const g={title:'GCP',nodes:[{id:'gcs',title:'Files',service:'Google Cloud Storage',x:0,y:0}],edges:[]};
  const scene=await skeletonForGraph(g);
  assert.equal(serviceFor(g.nodes[0]).key,'gcp-storage');
- assert.equal(scene.find(e=>e.id==='gcs').strokeColor,'transparent');
- assert.equal(scene.find(e=>e.id==='gcs-icon').width,scene.find(e=>e.id==='gcs').width);
+ assert.equal(scene.find(e=>e.id==='gcs').backgroundColor,'#ffffff');
+ assert.equal(scene.find(e=>e.id==='gcs-icon').fileId,serviceFor(g.nodes[0]).file.id);
+ assert.ok(scene.find(e=>e.id==='gcs-icon').width<scene.find(e=>e.id==='gcs').width);
  assert.equal(serviceFor({title:'API',service:'API Gateway'}).cloud,undefined);
  assert.equal(serviceFor({title:'API',service:'AWS API Gateway'}).cloud,true);
 });
@@ -136,4 +137,68 @@ test('wireframes preserve explicit screen positions and use editable neutral con
  assert.equal(search.width,500);assert.equal(search.backgroundColor,'#ffffff');
  assert.equal(elements.some(e=>e.type==='image'),false);
  assert.equal(elements.find(e=>e.id==='search-content').fontSize,22);
+});
+
+test('group headings leave even insets in a Google Cloud architecture', async () => {
+ const shortener = {
+  title:'URL shortener',direction:'right',
+  groups:[
+   {id:'ingress',title:'Ingress & Client',direction:'right'},
+   {id:'backend',title:'Backend Services',direction:'right'},
+   {id:'data',title:'Storage & Async',direction:'right'}
+  ],
+  nodes:[
+   ['client','Web Client','Web Browser','ingress'],
+   ['lb','Global HTTPS LB','Cloud Load Balancing','ingress'],
+   ['run','API & Redirect Service','Cloud Run','backend'],
+   ['sql','URL Database','Cloud SQL','data'],
+   ['tasks','Click Analytics Queue','Cloud Tasks','data']
+  ].map(([id,title,service,parentID])=>({id,title,service,parentID,x:0,y:0})),
+  edges:[
+   ['client','lb','HTTPS Request'],['lb','run','Route Request'],
+   ['run','sql','Read/Write URL'],['run','tasks','Queue Analytics']
+  ].map(([source,target,label],i)=>({id:`edge-${i}`,source,target,label}))
+ };
+ const layout=await layoutGraph(shortener);
+ for(const group of layout.groups){
+  const children=layout.nodes.filter(n=>n.parentID===group.id);
+  const left=Math.min(...children.map(n=>n.x))-group.x;
+  const right=group.x+group.width-Math.max(...children.map(n=>n.x+n.width));
+  assert.ok(left>=20 && left<=40,`${group.title} left inset is ${left}`);
+  assert.ok(right>=20 && right<=40,`${group.title} right inset is ${right}`);
+ }
+ assert.ok(layout.width<1950,`Connector spacing expanded the diagram to ${layout.width}`);
+ assert.ok(layout.edges.every(edge=>edge.route?.points.length>=2));
+});
+
+
+test('the task header fits the widest rendered line with equal side padding', () => {
+ const header = {id:'gemini-task',x:55,width:1100,version:7};
+ const title = {id:'gemini-task-text',type:'text',x:75,width:350};
+ const constraints = {id:'gemini-constraints-text',type:'text',x:75,width:410};
+ const annotation = {id:'annotation',type:'text',x:75,width:900};
+ const result = fitTaskHeader([header,title,constraints,annotation]);
+ assert.equal(result[0].width,450);
+ assert.equal(result[0].version,8);
+ assert.deepEqual(result.slice(1),[title,constraints,annotation]);
+ assert.equal(fitTaskHeader(result),result);
+});
+
+test('provider explanation stays beside the title without pushing down edited blocks', async()=>{
+ const {withProviderCard}=await import('./scene.mjs');
+ const header={id:'gemini-task',x:55,y:20,width:390,height:75,version:1};
+ const block={id:'app',y:140};
+ const original=[header,block];
+ const variant={recommended:true,rationale:'Cloud Run scales down to zero. '.repeat(9)};
+ const convert=items=>items.map(e=>({...e,width:410,height:100}));
+ const result=withProviderCard(original,variant,convert);
+ const [title,node,card,heading,body]=result;
+ assert.equal(card.y,title.y);
+ assert.ok(card.x>title.x+title.width);
+ assert.ok(card.y+card.height<node.y);
+ assert.equal(node,block);
+ assert.equal(heading.text,'Recommended');
+ assert.equal(body.text.replaceAll('\n',' '),variant.rationale.trim());
+ assert.equal(withProviderCard(result,variant,convert),result);
+ assert.equal(withProviderCard(original,null,convert),original);
 });

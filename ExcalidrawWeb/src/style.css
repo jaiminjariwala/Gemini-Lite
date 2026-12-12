@@ -1,25 +1,26 @@
 html, body, #root { margin:0; width:100%; height:100%; overflow:hidden; }
 .excalidraw { --color-primary:#55545b; --color-primary-darker:#303037; --color-primary-darkest:#24242a; --color-primary-light:#e8e7ed; --color-surface-primary-container:#efedf5; }
 
-.service-detail { position:absolute; z-index:10; width:304px; max-width:calc(100% - 24px); box-sizing:border-box; padding:15px; border:1px solid #dedee3; border-radius:12px; background:#fff; box-shadow:0 6px 22px #00000014; color:#1a1a1c; font:13px/20px -apple-system,BlinkMacSystemFont,sans-serif; pointer-events:auto; }
-.service-detail header {display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;}
-.service-detail strong,.service-detail span {display:block;}.service-detail strong{font-size:13px;font-weight:600;}.service-detail span{color:#6b6b73;font-size:11px;margin-top:2px;}
-.service-detail button {border:0;background:transparent;color:#6b6b73;font:20px/22px -apple-system,sans-serif;padding:0 3px;cursor:pointer;}
-.service-detail-scroll {height:auto;max-height:min(200px,calc(100vh - 160px));overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;white-space:pre-wrap;overflow-wrap:anywhere;}
-.service-detail-scroll p{margin:0;}.service-detail-scroll:focus-visible{outline:1px solid #b7c7db;outline-offset:3px;border-radius:3px;}
-/* Show the explanation without competing with Excalidraw's appearance inspector. */
-html:has(.service-detail) .excalidraw .App-menu_top__left { visibility:hidden; }
-.flow-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;}
-.flow-launch{position:absolute;bottom:20px;right:18px;z-index:8;display:flex;gap:9px;align-items:center;border:1px solid #dedee3;border-radius:9px;padding:8px 12px;background:#fff;color:#242426;box-shadow:0 2px 10px #00000008;font:12px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer;}
-.flow-launch span{color:#777;}
-.flow-player{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:11;width:390px;max-width:calc(100% - 32px);box-sizing:border-box;background:#fff;border:1px solid #dedee3;border-radius:12px;box-shadow:0 6px 24px #00000014;color:#242426;font:12px/18px -apple-system,BlinkMacSystemFont,sans-serif;}
-.flow-player header,.flow-player footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;}
-.flow-player header{border-bottom:1px solid #eee;}.flow-player select{min-width:0;flex:1;background:transparent;border:0;color:inherit;font:inherit;font-weight:600;outline-offset:3px;}
-.flow-player button{border:0;background:transparent;color:inherit;cursor:pointer;font:16px/20px -apple-system,sans-serif;min-width:26px;min-height:26px;border-radius:5px;}.flow-player button:hover{background:#f0f0f2;}.flow-player button:disabled{opacity:.3;cursor:default;}.flow-player button:focus-visible{outline:2px solid #315bc9;}
-.flow-caption{padding:9px 14px 0;}.flow-caption>span{display:block;color:#777;font-size:10px;}.flow-caption strong{display:block;margin-top:4px;font-size:12px;}.flow-caption p{margin:6px 0;max-height:90px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;}.flow-player footer>span{color:#777;font-variant-numeric:tabular-nums;}.flow-player footer>div{display:flex;gap:10px;}
-html:has(.flow-player) .excalidraw .App-menu_top__left{visibility:hidden;}
-
-.arrange-diagram{position:absolute;bottom:62px;right:18px;z-index:8;background:white;border:1px solid #dedee3;border-radius:8px;padding:7px 12px;color:#333;font:12px -apple-system,sans-serif;cursor:pointer;}
+.service-detail { position:absolute; width:304px; max-width:calc(100% - 24px); box-sizing:border-box; padding:15px; border:1px solid #dedee3; border-radius:12px; background:#fff; box-shadow:0 6px 22px #00000014; color:#1a1a1c; font:13px/20px -apple-system,BlinkMacSystemFont,sans-serif; }
+.service-detail { z-index:10; pointer-events:auto; }
+.diagram-editor { position:absolute; inset:0; }
+.diagram-editor[data-tools-visible="false"] .excalidraw .App-menu_top__left,
+.diagram-editor[data-tools-visible="false"] .excalidraw--mobile .main-menu-trigger { visibility:hidden; }
+.diagram-editor[data-inspecting-service] .excalidraw .selected-shape-actions,
+.diagram-editor[data-inspecting-service] .excalidraw .App-mobile-menu { display:none; }
+.canvas-tools-toggle { position:absolute; top:19px; left:56px; z-index:9; display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid #dedee3; border-radius:7px; background:#fff; color:#55545b; cursor:pointer; }
+.canvas-tools-toggle[data-expanded="false"] { left:12px; }
+.diagram-editor:has(.excalidraw--mobile) ~ .canvas-tools-toggle { top:auto; bottom:62px; left:12px; }
+.canvas-tools-toggle:hover { background:#f3f3f6; }
+.canvas-tools-toggle:focus-visible { outline:2px solid #315bc9; outline-offset:2px; }
+.service-detail header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:11px; line-height:17px; }
+.service-detail header strong, .service-name { display:block; }
+.service-detail header strong { font-size:14px; font-weight:650; }
+.service-name { color:#6b6b73; font-size:11px; line-height:14px; margin-top:1px; }
+.service-detail-close { border:0; background:transparent; color:#6b6b73; font:20px/22px -apple-system,sans-serif; padding:0 3px; cursor:pointer; }
+.service-detail-scroll { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; overflow-wrap:anywhere; }
+.service-description { margin:0; white-space:pre-wrap; }
+.service-detail-scroll:focus-visible { outline:1px solid #b7c7db; outline-offset:2px; border-radius:3px; }
 
 .service-selection-ring {position:absolute;z-index:8;pointer-events:none;border:2px solid #6f67c9;border-radius:7px;box-sizing:border-box;box-shadow:0 0 0 2px #ffffffb8;}
 .service-detail {display:flex;flex-direction:column;overflow:hidden;}
@@ -33,10 +34,69 @@ html:has(.flow-player) .excalidraw .App-menu_top__left{visibility:hidden;}
 .selection-ask>button{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;color:#526bc5;font:inherit;cursor:pointer;}
 .selection-ask>button img{display:block;width:16px;height:16px;object-fit:contain;flex-shrink:0;}
 .selection-ask form{position:relative;pointer-events:auto;padding:0;border:0;background:transparent;box-shadow:none;}
-.selection-ask .selection-close{position:absolute;top:-10px;right:-10px;display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid #e1e1e7;border-radius:50%;background:#fff;color:#777;font:18px/1 GeminiInter,-apple-system,sans-serif;cursor:pointer;}
 .selection-ask .selection-composer{display:flex;gap:10px;align-items:flex-end;background:#fff;border:1px solid #dedee3;border-radius:22px;padding:6px 6px 6px 14px;box-sizing:border-box;box-shadow:0 5px 24px #00000014;}
 .selection-ask textarea{box-sizing:border-box;min-width:0;flex:1;width:100%;height:32px;min-height:32px;max-height:160px;resize:none;border:0;border-radius:0;padding:6px 0;outline:0;font:13.5px/20px GeminiInter,-apple-system,BlinkMacSystemFont,sans-serif;background:transparent;color:#1a1a1c;scrollbar-width:thin;}
 .selection-ask textarea::placeholder{color:#9d9da5;}
 .selection-ask button[type=submit]{flex:0 0 32px;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:#a8cfff;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .selection-ask button[type=submit]:disabled{cursor:default;}.selection-ask button[type=submit]:active{opacity:.75;}.selection-ask button:focus-visible{outline:2px solid #6b8fe4;outline-offset:2px;}
-html:has(.selection-ask form) .service-detail{visibility:hidden;}
+.selection-ask-inline { position:relative; z-index:auto; flex-shrink:0; margin-top:12px; display:flex; justify-content:flex-end; }
+.selection-ask-inline > button { box-shadow:none; padding:6px 10px; background:#f8f9fc; }
+.selection-ask-inline > button:hover { background:#eef2fc; }
+.selection-ask-inline form { width:100%; }
+.selection-ask-inline .selection-composer { margin-top:0; box-shadow:none; }
+
+
+.pinned-pricing { margin-top:12px; border-top:1px solid #e8e9ed; }
+.pinned-pricing summary { display:flex; justify-content:space-between; align-items:center; min-height:38px; padding:0 8px; border-radius:6px; list-style:none; cursor:pointer; font-weight:600; }
+.pinned-pricing summary::-webkit-details-marker { display:none; }
+.pinned-pricing summary::after { content:""; width:6px; height:6px; margin-right:3px; border:solid #626873; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+.pinned-pricing[open] summary::after { transform:rotate(225deg); }
+.pinned-pricing summary:hover { background:#f5f6f8; }
+.pinned-pricing summary:focus-visible { outline:2px solid #6384c2; outline-offset:-2px; }
+.service-pricing { padding-top:3px; }
+.service-pricing small, .pricing-date { font-weight:400; font-size:10px; line-height:13px; opacity:.76; }
+.pricing-basis, .pricing-subtotal-note { display:block; margin-top:2px; }
+.service-pricing ul { list-style:none; margin:12px 0 0; padding:0; }
+.service-pricing li { margin:5px 0 0; }
+.service-pricing p { margin:12px 0 0; }
+.pricing-total { margin-top:12px; font-weight:650; font-variant-numeric:tabular-nums; line-height:17px; }
+.pricing-groups { display:grid; gap:8px; margin-top:12px; }
+.pricing-group { border:1px solid #dfe5ee; border-radius:8px; overflow:hidden; }
+.pricing-group-heading { display:flex; justify-content:space-between; gap:6px; align-items:center; padding:5px 9px; background:#f5f7fb; color:#344461; line-height:15px; }
+.pricing-group-heading h3 { margin:0; font-size:11px; font-weight:650; }
+.pricing-group-heading span { margin-left:auto; font-size:10px; color:#56647b; }
+.service-pricing .pricing-group ul { margin:0; }
+.service-pricing .pricing-meter { display:grid; grid-template-columns:minmax(0,1fr) minmax(60px,82px); align-items:center; gap:8px; margin:0; padding:7px 9px; }
+.pricing-meter + .pricing-meter { border-top:1px solid #edf0f4; }
+.pricing-meter-description label, .pricing-meter-description span { display:block; overflow-wrap:anywhere; }
+.pricing-meter-description label { font-size:12px; font-weight:600; line-height:16px; }
+.pricing-meter-description span { color:#526078; font-size:11px; line-height:15px; }
+.pricing-meter-description small { display:block; margin-top:3px; }
+.pricing-usage-note { display:block; margin-top:8px; }
+.pinned-pricing .pricing-meter input { box-sizing:border-box; width:100%; min-width:0; padding:3px 5px; border:1px solid #c6d1e0; border-radius:5px; background:#fff; color:#1a1a1c; font-family:inherit; font-size:12px; line-height:18px; font-variant-numeric:tabular-nums; }
+.pinned-pricing .pricing-meter input:focus-visible { outline:2px solid #6384c2; outline-offset:1px; }
+.pricing-estimate { margin-top:10px; padding:8px 9px; border:1px solid #dbe6f6; border-radius:8px; background:#edf4ff; color:#223753; }
+.pricing-estimate .pricing-total { display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin:0; }
+.pricing-estimate output { font-size:15px; white-space:nowrap; }
+.pricing-links { margin-top:8px; display:flex; flex-wrap:wrap; gap:4px 12px; }
+.pinned-pricing .pricing-links button { border:0; background:transparent; color:#185abc; font:inherit; padding:2px 0; text-decoration:underline; cursor:pointer; }
+
+.canvas-header-provider { color:#23344e; font:12px/1.4 GeminiInter,-apple-system,BlinkMacSystemFont,sans-serif; }
+.canvas-header-switch { position:absolute; z-index:9; padding:0; border:0; border-radius:4px; background:#fff; color:inherit; cursor:pointer; }
+.canvas-header-switch svg { width:80%; height:80%; vertical-align:middle; }
+.canvas-header-switch:hover { background:#e9eff9; }
+.canvas-header-options { position:absolute; z-index:9; box-sizing:border-box; width:max-content; max-width:min(260px,calc(100vw - 16px)); padding:8px 10px; border-radius:8px; overflow-wrap:anywhere; display:grid; gap:2px; background:#fff; color:#23344e; border:1px solid #a8b9d1; box-shadow:0 4px 12px #0002; }
+.canvas-header-options button { padding:4px 8px; border:0; border-radius:4px; background:transparent; color:inherit; text-align:left; font:inherit; cursor:pointer; }
+.canvas-header-options button:hover, .canvas-header-options button[aria-pressed="true"] { background:#edf3fd; }
+.diagram-editor[data-service-press] .excalidraw :is(.selected-shape-actions,.App-mobile-menu){display:none}
+.area-toggle,.area-guide{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font:13px/18px GeminiInter,-apple-system,sans-serif;border-radius:24px;box-shadow:0 2px 10px #18243c12}
+.area-toggle{z-index:19;bottom:17px;display:flex;align-items:center;gap:7px;padding:9px 14px;color:#343741;background:#fff;border:1px solid #dfe2e9;cursor:pointer}
+.area-toggle:hover,.area-toggle[aria-pressed=true]{color:#1457b3;background:#e5f0ff;border-color:#aacdff}
+.area-layer{position:absolute;inset:0;z-index:18;cursor:crosshair;touch-action:none;user-select:none}
+.area-highlight{position:absolute;background:#4285f424;outline:1.5px dashed #4185ef;border-radius:6px;pointer-events:none}
+.area-guide{top:82px;background:#25262c;color:white;padding:7px 12px;pointer-events:none;max-width:90%;white-space:normal;text-align:center}
+.area-question{cursor:auto;user-select:text}
+.area-question .selection-composer{background:#212227;border-color:#34353b}
+.area-question textarea{color:white}
+.area-question textarea::placeholder{color:#c4c6cb}
+@media(max-width:680px){.area-toggle{bottom:70px}}

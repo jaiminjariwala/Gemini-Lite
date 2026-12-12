@@ -43,3 +43,11 @@ test('multi-selection remains available for editing several nodes',()=>{
  const elements=[{id:'a',x:0,y:0,width:100,height:100,customData:{codexNodeID:'a'}},{id:'b',x:200,y:0,width:100,height:100,customData:{codexNodeID:'b'}}];
  assert.equal(selectedService(elements,{a:true,b:true}),null);
 });
+
+test('repeat clicks on a service icon or caption keep its popup mounted', async () => {
+  const {insideService} = await import('./service-popover.mjs');
+  const bounds = {left: 10, top: 5, right: 160, bottom: 50};
+  assert.ok(insideService(bounds, {x: 22, y: 20}));
+  assert.ok(insideService(bounds, {x: 132, y: 44}));
+  assert.ok(!insideService(bounds, {x: 161, y: 25}));
+});

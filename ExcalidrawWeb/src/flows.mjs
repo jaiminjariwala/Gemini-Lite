@@ -1,7 +1,12 @@
 // Resolve against the edited scene, not the original model's coordinates or bindings.
 export function liveConnections(elements) {
   const live=elements.filter(e=>!e.isDeleted), ids=new Set(live.map(e=>e.id));
-  return live.filter(e=>e.type==='arrow'&&e.startBinding&&e.endBinding&&ids.has(e.startBinding.elementId)&&ids.has(e.endBinding.elementId)).map(e=>({id:e.customData?.codexEdgeID||e.id,source:e.startBinding.elementId,target:e.endBinding.elementId,element:e}));
+  return live.filter(element => element.type === 'arrow').flatMap(element => {
+    const source = element.startBinding?.elementId ?? element.customData?.source;
+    const target = element.endBinding?.elementId ?? element.customData?.target;
+    if (!ids.has(source) || !ids.has(target)) return [];
+    return [{id: element.customData?.codexEdgeID || element.id, source, target, element}];
+  });
 }
 export function nodeTitle(elements,id) {
   const live=elements.filter(e=>!e.isDeleted),node=live.find(e=>e.id===id);

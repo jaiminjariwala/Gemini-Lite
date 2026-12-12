@@ -27,7 +27,7 @@ function search(start,end,rects){
  const path=[];for(let k=found;k;k=previous.get(k)){const[x,y]=k.split(',').map(Number);path.unshift({x:xs[x],y:ys[y]});}
  return simplifyRoute(path);
 }
-function port(n,side,slot=0,count=1){
+function port(n,side,slot=0){
  const offset=slot?Math.ceil(slot/2)*28*(slot%2?1:-1):0;
  const x=n.x+n.width/2+((side==='N'||side==='S')?offset:0),y=n.y+n.height/2+((side==='E'||side==='W')?offset:0);
  const p=side==='E'?{x:n.x+n.width,y}:side==='W'?{x:n.x,y}:side==='N'?{x,y:n.y}:{x,y:n.y+n.height};
@@ -62,7 +62,7 @@ export function foldedCandidates(graph,sizeFor,captionFor,headerHeight){
    const a=map.get(e.source),b=map.get(e.target),dx=b.x+b.width/2-a.x-a.width/2,dy=b.y+b.height/2-a.y-a.height/2;
    const horizontal=Math.abs(dx)>Math.abs(dy),pair=horizontal?(dx>0?['E','W']:['W','E']):(dy>0?[belowClear(a)?'S':'E','N']:['N',belowClear(b)?'S':'E']);
    const plan=plans.get(e.id);
-   const start=port(a,plan.pair[0],plan.indices[0],slots.get(a.id+':'+plan.pair[0])),end=port(b,plan.pair[1],plan.indices[1],slots.get(b.id+':'+plan.pair[1]));
+   const start=port(a,plan.pair[0],plan.indices[0]),end=port(b,plan.pair[1],plan.indices[1]);
    const route=search(start.escape,end.escape,[...nodes.map(n=>({x:n.x-52,y:n.y-52,width:n.width+104,height:n.height+104})),...captions,...labels.map(l=>({x:l.x-6,y:l.y-6,width:l.width+12,height:l.height+12}))]);if(!route){failed=true;break;}
    const points=simplifyRoute([start.p,...route,end.p]);let label=null;
    if(e.label){
