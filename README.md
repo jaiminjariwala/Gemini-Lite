@@ -1,4 +1,4 @@
-# <img src="Sources/GeminiLite/Resources/ProviderIcons/google.png" width="30" height="30" align="absmiddle" alt=""> Gemini Lite
+# <img src="Sources/GeminiLite/Resources/ProviderIcons/google.png" width="23" height="23" align="baseline" alt=""> Gemini Lite
 
 **Gemini Lite uses generative UI to match the interface to the question.**
 
