@@ -49,15 +49,19 @@ struct WorkspaceView: View {
             let navWidth: CGFloat = sidebarVisible ? min(max(180, savedSidebarWidth), min(420, geometry.size.width - 620)) : 0
             let requestedWidth: CGFloat = store.workspaceVisible ? min(max(300, savedWorkspaceWidth), geometry.size.width - navWidth - 320) : 0
             let projectWidth = (requestedWidth * displayScale).rounded() / displayScale
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    HStack(spacing: 0) {
-                        Color.clear.frame(width: 76)
-                        ChromeButton(symbol: "sidebar.left", help: "Toggle chat sidebar") { sidebarVisible.toggle() }.offset(y: -5)
-                        Spacer()
-                    }.frame(width: sidebarVisible ? navWidth : 115)
-                    Spacer(minLength: 0)
-                    if store.workspaceVisible {
+            let chatWidth = geometry.size.width - navWidth - projectWidth
+            let margin = max(0, (chatWidth - chatColumnWidth) / 2) + chatColumnInset
+            let showWorkspaceButton = !store.workspaceVisible && store.hasWorkspaceContent
+            // Only reserve space if the window controls would overlap a narrow chat.
+            let needsClearance = (!sidebarVisible && margin < 110) || (showWorkspaceButton && margin < 36)
+            HStack(spacing: 0) {
+                if sidebarVisible {
+                    sidebar.padding(.top, 38).frame(width: navWidth)
+                }
+                chat.frame(maxWidth: .infinity)
+                    .padding(.top, needsClearance ? 34 : 0)
+                if store.workspaceVisible {
+                    VStack(spacing: 0) {
                         HStack(spacing: 4) {
                             ForEach(["Architecture", "Files"], id: \.self) { pane in
                                 Button { store.pane = pane } label: {
@@ -68,17 +72,23 @@ struct WorkspaceView: View {
                             }
                             Spacer(minLength: 0)
                             ChromeButton(symbol: "sidebar.right", help: "Hide workspace", active: true) { store.workspaceVisible = false }
-                        }.padding(.horizontal, 5).frame(width: projectWidth)
-                    } else {
-                        ChromeButton(symbol: "sidebar.right", help: "Show workspace") { store.workspaceVisible = true }
-                    }
-                }.frame(height: 38)
-                HStack(spacing: 0) {
-                    if sidebarVisible { sidebar.frame(width: navWidth) }
-                    chat.frame(maxWidth: .infinity)
-                    if store.workspaceVisible {
-                        Group { if store.pane == "Architecture" { ExcalidrawPanel(theme: darkMode ? "dark" : "light") } else { fileWorkspace } }.frame(width: projectWidth)
-                    }
+                        }.padding(.horizontal, 5).frame(height: 38)
+                        if store.pane == "Architecture" {
+                            ExcalidrawPanel(theme: darkMode ? "dark" : "light")
+                        } else {
+                            fileWorkspace
+                        }
+                    }.frame(width: projectWidth)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                ChromeButton(symbol: "sidebar.left", help: "Toggle chat sidebar") { sidebarVisible.toggle() }
+                    .padding(.leading, 76)
+            }
+            .overlay(alignment: .topTrailing) {
+                if showWorkspaceButton {
+                    ChromeButton(symbol: "sidebar.right", help: "Show workspace") { store.showWorkspace() }
+                        .padding(5)
                 }
             }
             .background {

@@ -285,6 +285,28 @@ enum Credentials {
             }
         }
     }
+    private var latestDiagram: DiagramArtifact? {
+        turns.reversed().lazy.compactMap { $0.diagramArtifacts.first }.first
+    }
+
+    var hasWorkspaceContent: Bool {
+        project != nil || !graph.nodes.isEmpty || canvasScene != nil || latestDiagram != nil
+    }
+
+    func showWorkspace() {
+        if project != nil && pane == "Files" {
+            workspaceVisible = true
+        } else if !graph.nodes.isEmpty || canvasScene != nil {
+            pane = "Architecture"
+            workspaceVisible = true
+        } else if let artifact = latestDiagram {
+            openDiagram(artifact.diagram, proposalID: artifact.id)
+        } else if project != nil {
+            pane = "Files"
+            workspaceVisible = true
+        }
+    }
+
     func newChat() {
         guard !isSending else { return }
         workspaceVisible = false

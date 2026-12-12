@@ -4,6 +4,29 @@ import GeminiLiteCore
 @testable import GeminiLite
 
 @MainActor final class ChatNavigationTests: XCTestCase {
+    func testWorkspaceButtonFollowsCurrentChatContent() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = WorkspaceStore(saveURL: folder.appendingPathComponent("workspace.json"), restoreCredentials: false, startLiveUpdates: false)
+        let weather = Conversation(title: "Weather", turns: [.init(role: "user", text: "Weather today?")])
+        let diagram = ChatTurn(role: "assistant", text: "Design", diagram: .example)
+        let design = Conversation(title: "Design", turns: [diagram])
+        store.conversations = [weather, design]
+        store.openChat(weather.id)
+        XCTAssertFalse(store.hasWorkspaceContent)
+        store.showWorkspace()
+        XCTAssertFalse(store.workspaceVisible)
+        store.openChat(design.id)
+        XCTAssertTrue(store.hasWorkspaceContent)
+        store.showWorkspace()
+        await Task.yield()
+        XCTAssertTrue(store.workspaceVisible)
+        XCTAssertEqual(store.activeProposalID, diagram.id)
+        store.openChat(weather.id)
+        XCTAssertFalse(store.workspaceVisible)
+        XCTAssertFalse(store.hasWorkspaceContent)
+    }
+
     func testRapidSwitchesKeepEditsAndPersistTheLastSelection() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
